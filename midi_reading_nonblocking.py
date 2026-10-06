@@ -1,8 +1,4 @@
-import mido
-import time
-import sys
-import random
-
+import mido, time, sys, random
 import pygame
 from pygame.locals import Color, QUIT, MOUSEBUTTONDOWN, USEREVENT, USEREVENT
 
