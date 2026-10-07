@@ -60,7 +60,6 @@ def main():
             random_x, random_y = get_random_position(WINDOW_WIDTH, WINDOW_HEIGHT, IMAGEWIDTH, IMAGEHEIGHT)
             mosquito = Mosquito(IMAGEWIDTH, IMAGEHEIGHT, random_x, random_y, WINDOW_WIDTH, WINDOW_HEIGHT)
             reload_mosquito_event = USEREVENT + 1
-            pygame.time.set_timer(reload_mosquito_event, 5000)
             # points = 0
             my_font = pygame.font.SysFont(None, 30)
             my_hit_font = pygame.font.SysFont(None, 40)
@@ -100,7 +99,7 @@ def main():
                 for event in pygame.event.get():
                     if event.type == QUIT:
                         running = False
-                    elif event.type == reload_mosquito_event:
+                    elif event.type == reload_mosquito_event and not game_over:
                         mosquito.kill()
                         random_x, random_y = get_random_position(WINDOW_WIDTH, WINDOW_HEIGHT, IMAGEWIDTH, IMAGEHEIGHT)
                         mosquito = Mosquito(IMAGEWIDTH, IMAGEHEIGHT, random_x, random_y, WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -133,10 +132,12 @@ def main():
                         score += 1
                         # points += 10
                         hit_text_surface = my_hit_font.render('MIDI Hit!!', True, (0, 120, 0))
+                        pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
                     elif time.monotonic() >= deadline:
                         failure_count += 1
                         print(" -> Missed (did not receive a full note-on/note-off pair in time).")
+                        pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
 
                 if not game_over:
