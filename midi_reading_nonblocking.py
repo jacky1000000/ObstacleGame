@@ -90,9 +90,15 @@ def main():
                     received_note_on = None
                     received_note_off = None
                     attempt_active = True
+                    # random velocity must have range 27 and 127
+                    minimum_velocity = 27
+                    maximum_velocity = 127
+                    random_minimum_velocity = random.randint(minimum_velocity, maximum_velocity)
+                    random_maximum_velocity = random.randint(random_minimum_velocity, maximum_velocity)
                     print(
                         f"Attempt {attempt_number}/{number_of_notes}: "
                         f"Send a note-on/note-off pair within {timeout_seconds} seconds..."
+                        f"Random minimum velocity: {random_minimum_velocity}, Random maximum velocity: {random_maximum_velocity}"
                     )
 
                 # Handle window events every frame so the app stays responsive.
@@ -127,11 +133,18 @@ def main():
                             received_note_off = message
                             break
 
+                    # Scoress should be added if note-on velocity is within the required range. Otherwise it is a failure.
                     if received_note_on is not None and received_note_off is not None:
                         print(f" -> Received pair: {received_note_on} -> {received_note_off}")
-                        score += 1
-                        # points += 10
-                        hit_text_surface = my_hit_font.render('MIDI Hit!!', True, (0, 120, 0))
+                        print('note-on velocity:', received_note_on.velocity)
+                        print('required velocity:', random_minimum_velocity, 'to', random_maximum_velocity)
+                        if random_minimum_velocity <= received_note_on.velocity <= random_maximum_velocity:
+                            score += 1
+                            # points += 10
+                            hit_text_surface = my_hit_font.render('MIDI Hit!!', True, (0, 120, 0))
+                        else:
+                            failure_count += 1
+                            print(" -> Failure (note-on velocity out of range).")
                         pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
                     elif time.monotonic() >= deadline:
@@ -153,23 +166,29 @@ def main():
                 # Draw frame.
                 window_surface.fill(WHITE)
                 # text_surface = my_font.render(f'Points: {points}', True, (0, 0, 0))
-                status_surface = my_font.render(
+                status_surface_line1 = my_font.render(
                     f'Attempt: {attempt_number}/{number_of_notes}  Success: {score}  Fail: {failure_count}',
+                    True,
+                    (0, 0, 0),
+                )
+                status_surface_line2 = my_font.render(
+                    f'Range of Velocity: {random_minimum_velocity}-{random_maximum_velocity}',
                     True,
                     (0, 0, 0),
                 )
                 window_surface.blit(mosquito.image, mosquito.rect)
                 # window_surface.blit(text_surface, (10, 0))
-                window_surface.blit(status_surface, (10, 30))
+                window_surface.blit(status_surface_line1, (10, 30))
+                window_surface.blit(status_surface_line2, (10, 60))
 
                 if hit_text_surface:
-                    window_surface.blit(hit_text_surface, (10, 60))
+                    window_surface.blit(hit_text_surface, (10, 90))
                     hit_text_surface = None
 
                 if game_over:
                     end_text = 'You lose.' if lose else 'You win!'
                     end_surface = my_hit_font.render(end_text, True, (160, 0, 0) if lose else (0, 120, 0))
-                    window_surface.blit(end_surface, (10, 95))
+                    window_surface.blit(end_surface, (10, 125))
 
                 pygame.display.update()
                 main_clock.tick(FPS)
