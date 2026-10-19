@@ -62,6 +62,7 @@ def main():
             reload_mosquito_event = USEREVENT + 1
             # points = 0
             my_font = pygame.font.SysFont(None, 30)
+            axis_font = pygame.font.SysFont(None, 20)
             my_hit_font = pygame.font.SysFont(None, 40)
             hit_text_surface = None
             main_clock = pygame.time.Clock()
@@ -69,6 +70,7 @@ def main():
             number_of_notes = 10
             maximum_fail_rate_allowed = 0.3
             timeout_seconds = 5
+            attempt_pause_seconds = 3
 
             attempt_number = 0
             score = 0
@@ -78,13 +80,21 @@ def main():
 
             attempt_active = False
             deadline = 0.0
+            next_attempt_time = 0.0
             received_note_on = None
             received_note_off = None
 
             running = True
             while running:
                 # Start a new MIDI attempt only when the previous one is resolved.
-                if not game_over and not attempt_active and attempt_number < number_of_notes:
+                if (
+                    not game_over
+                    and not attempt_active
+                    and attempt_number < number_of_notes
+                    and time.monotonic() >= next_attempt_time
+                ):
+                    while inport.receive(block=False) is not None:
+                        pass
                     attempt_number += 1
                     deadline = time.monotonic() + timeout_seconds
                     received_note_on = None
@@ -147,11 +157,13 @@ def main():
                             print(" -> Failure (note-on velocity out of range).")
                         pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
+                        next_attempt_time = time.monotonic() + attempt_pause_seconds
                     elif time.monotonic() >= deadline:
                         failure_count += 1
                         print(" -> Missed (did not receive a full note-on/note-off pair in time).")
                         pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
+                        next_attempt_time = time.monotonic() + attempt_pause_seconds
 
                 if not game_over:
                     if failure_count / number_of_notes > maximum_fail_rate_allowed:
@@ -171,24 +183,42 @@ def main():
                     True,
                     (0, 0, 0),
                 )
-                status_surface_line2 = my_font.render(
-                    f'Range of Velocity: {random_minimum_velocity}-{random_maximum_velocity}',
-                    True,
-                    (0, 0, 0),
-                )
                 window_surface.blit(mosquito.image, mosquito.rect)
                 # window_surface.blit(text_surface, (10, 0))
                 window_surface.blit(status_surface_line1, (10, 30))
-                window_surface.blit(status_surface_line2, (10, 60))
+                velocity_bar = pygame.Rect(10, 65, 300, 18)
+                pygame.draw.rect(window_surface, (220, 220, 220), velocity_bar)
+                velocity_span = maximum_velocity - minimum_velocity
+                range_start = round(
+                    ((random_minimum_velocity - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
+                )
+                range_end = round(
+                    ((random_maximum_velocity - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
+                )
+                range_width = min(max(2, range_end - range_start + 1), velocity_bar.width - range_start)
+                pygame.draw.rect(
+                    window_surface,
+                    (0, 120, 0),
+                    (velocity_bar.x + range_start, velocity_bar.y, range_width, velocity_bar.height),
+                )
+                pygame.draw.rect(window_surface, (0, 0, 0), velocity_bar, 1)
+                for velocity in range(minimum_velocity, maximum_velocity + 1, 25):
+                    tick_x = velocity_bar.left + round(
+                        ((velocity - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
+                    )
+                    pygame.draw.line(window_surface, (0, 0, 0), (tick_x, velocity_bar.bottom), (tick_x, velocity_bar.bottom + 4))
+                    tick_label = axis_font.render(str(velocity), True, (0, 0, 0))
+                    tick_label_rect = tick_label.get_rect(midtop=(tick_x, velocity_bar.bottom + 5))
+                    window_surface.blit(tick_label, tick_label_rect)
 
                 if hit_text_surface:
-                    window_surface.blit(hit_text_surface, (10, 90))
+                    window_surface.blit(hit_text_surface, (10, 110))
                     hit_text_surface = None
 
                 if game_over:
                     end_text = 'You lose.' if lose else 'You win!'
                     end_surface = my_hit_font.render(end_text, True, (160, 0, 0) if lose else (0, 120, 0))
-                    window_surface.blit(end_surface, (10, 125))
+                    window_surface.blit(end_surface, (10, 145))
 
                 pygame.display.update()
                 main_clock.tick(FPS)
