@@ -211,14 +211,32 @@ def main():
                     tick_label_rect = tick_label.get_rect(midtop=(tick_x, velocity_bar.bottom + 5))
                     window_surface.blit(tick_label, tick_label_rect)
 
+                if received_note_on is not None:
+                    displayed_velocity = min(
+                        maximum_velocity,
+                        max(minimum_velocity, received_note_on.velocity),
+                    )
+                    received_velocity_x = velocity_bar.left + round(
+                        ((displayed_velocity - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
+                    )
+                    pygame.draw.polygon(
+                        window_surface,
+                        (200, 40, 40),
+                        (
+                            (received_velocity_x - 6, velocity_bar.top - 11),
+                            (received_velocity_x + 6, velocity_bar.top - 11),
+                            (received_velocity_x, velocity_bar.top - 1),
+                        ),
+                    )
+
                 if hit_text_surface:
-                    window_surface.blit(hit_text_surface, (10, 110))
+                    window_surface.blit(hit_text_surface, (10, 145))
                     hit_text_surface = None
 
                 if game_over:
                     end_text = 'You lose.' if lose else 'You win!'
                     end_surface = my_hit_font.render(end_text, True, (160, 0, 0) if lose else (0, 120, 0))
-                    window_surface.blit(end_surface, (10, 145))
+                    window_surface.blit(end_surface, (10, 180))
 
                 pygame.display.update()
                 main_clock.tick(FPS)
