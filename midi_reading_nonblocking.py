@@ -30,6 +30,26 @@ class Mosquito(pygame.sprite.Sprite):
         self.widow_width = widow_width
         self.window_height = window_height
 
+
+def draw_heart(surface, center_x, center_y, size, fill_color, border_color=(120, 0, 0), filled=True):
+    """Draw a simple heart icon using circles and a triangle."""
+    radius = max(2, size // 4)
+    offset = radius
+    left_center = (center_x - offset, center_y - radius)
+    right_center = (center_x + offset, center_y - radius)
+    tip = (center_x, center_y + size // 2)
+    left_base = (center_x - (radius * 2), center_y)
+    right_base = (center_x + (radius * 2), center_y)
+
+    inside_color = fill_color if filled else (245, 245, 245)
+    pygame.draw.circle(surface, inside_color, left_center, radius)
+    pygame.draw.circle(surface, inside_color, right_center, radius)
+    pygame.draw.polygon(surface, inside_color, (left_base, right_base, tip))
+
+    pygame.draw.circle(surface, border_color, left_center, radius, 1)
+    pygame.draw.circle(surface, border_color, right_center, radius, 1)
+    pygame.draw.polygon(surface, border_color, (left_base, right_base, tip), 1)
+
 def main():
     # 1. List available MIDI input ports
     input_ports = mido.get_input_names()
@@ -69,6 +89,7 @@ def main():
 
             number_of_notes = 10
             maximum_fail_rate_allowed = 0.3
+            max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
             timeout_seconds = 5
             attempt_pause_seconds = 3
 
@@ -179,13 +200,30 @@ def main():
                 window_surface.fill(WHITE)
                 # text_surface = my_font.render(f'Points: {points}', True, (0, 0, 0))
                 status_surface_line1 = my_font.render(
-                    f'Attempt: {attempt_number}/{number_of_notes}  Success: {score}  Fail: {failure_count}',
+                    f'Attempt: {attempt_number}/{number_of_notes}  Success: {score}',
                     True,
                     (0, 0, 0),
                 )
                 window_surface.blit(mosquito.image, mosquito.rect)
                 # window_surface.blit(text_surface, (10, 0))
                 window_surface.blit(status_surface_line1, (10, 30))
+
+                remaining_hearts = max(0, max_failures_for_hearts - failure_count)
+                heart_size = 18
+                heart_spacing = 28
+                hearts_row_width = ((max_failures_for_hearts - 1) * heart_spacing) + heart_size
+                hearts_start_x = WINDOW_WIDTH - hearts_row_width - 16 + (heart_size // 2)
+                hearts_center_y = 24
+                for heart_index in range(max_failures_for_hearts):
+                    draw_heart(
+                        window_surface,
+                        hearts_start_x + (heart_index * heart_spacing),
+                        hearts_center_y,
+                        heart_size,
+                        (220, 0, 0),
+                        filled=heart_index < remaining_hearts,
+                    )
+
                 velocity_bar = pygame.Rect(0, 65, 300, 18)
                 velocity_bar.centerx = WINDOW_WIDTH // 2
                 pygame.draw.rect(window_surface, (220, 220, 220), velocity_bar)
