@@ -84,7 +84,7 @@ def main():
             my_font = pygame.font.SysFont(None, 30)
             axis_font = pygame.font.SysFont(None, 20)
             my_hit_font = pygame.font.SysFont(None, 40)
-            hit_text_surface = None
+            attempt_result_surface = None
             main_clock = pygame.time.Clock()
 
             number_of_notes = 10
@@ -120,6 +120,7 @@ def main():
                     deadline = time.monotonic() + timeout_seconds
                     received_note_on = None
                     received_note_off = None
+                    attempt_result_surface = None
                     attempt_active = True
                     # random velocity must have range 27 and 127
                     minimum_velocity = 27
@@ -171,16 +172,17 @@ def main():
                         print('required velocity:', random_minimum_velocity, 'to', random_maximum_velocity)
                         if random_minimum_velocity <= received_note_on.velocity <= random_maximum_velocity:
                             score += 1
-                            # points += 10
-                            hit_text_surface = my_hit_font.render('MIDI Hit!!', True, (0, 120, 0))
+                            attempt_result_surface = my_hit_font.render('Success', True, (128, 0, 128))
                         else:
                             failure_count += 1
+                            attempt_result_surface = my_hit_font.render('Failure', True, (128, 0, 128))
                             print(" -> Failure (note-on velocity out of range).")
                         pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
                         next_attempt_time = time.monotonic() + attempt_pause_seconds
                     elif time.monotonic() >= deadline:
                         failure_count += 1
+                        attempt_result_surface = my_hit_font.render('Failure', True, (128, 0, 128))
                         print(" -> Missed (did not receive a full note-on/note-off pair in time).")
                         pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
@@ -292,9 +294,8 @@ def main():
                         ),
                     )
 
-                if hit_text_surface:
-                    window_surface.blit(hit_text_surface, (10, 145))
-                    hit_text_surface = None
+                if attempt_result_surface:
+                    window_surface.blit(attempt_result_surface, (10, 145))
 
                 if game_over:
                     end_text = 'You lose.' if lose else 'You win!'
