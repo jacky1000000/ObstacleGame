@@ -21,7 +21,7 @@ def get_random_position(widow_width, window_height, image_width, image_height):
 class Mosquito(pygame.sprite.Sprite):
     def __init__(self, width, height, random_x, random_y, widow_width, window_height):
         super().__init__()
-        self.raw_image = pygame.image.load('./whyun9.png').convert_alpha()
+        self.raw_image = pygame.image.load('./monster.png').convert_alpha()
         self.image = pygame.transform.scale(self.raw_image, (width, height))
         self.rect = self.image.get_rect()
         self.rect.topleft = (random_x, random_y)
@@ -103,8 +103,8 @@ def main():
                     # random velocity must have range 27 and 127
                     minimum_velocity = 27
                     maximum_velocity = 127
-                    random_minimum_velocity = random.randint(minimum_velocity, maximum_velocity)
-                    random_maximum_velocity = random.randint(random_minimum_velocity, maximum_velocity)
+                    random_minimum_velocity = random.randint(minimum_velocity, maximum_velocity - 10)
+                    random_maximum_velocity = random.randint(random_minimum_velocity + 10, maximum_velocity)
                     print(
                         f"Attempt {attempt_number}/{number_of_notes}: "
                         f"Send a note-on/note-off pair within {timeout_seconds} seconds..."
@@ -186,7 +186,8 @@ def main():
                 window_surface.blit(mosquito.image, mosquito.rect)
                 # window_surface.blit(text_surface, (10, 0))
                 window_surface.blit(status_surface_line1, (10, 30))
-                velocity_bar = pygame.Rect(10, 65, 300, 18)
+                velocity_bar = pygame.Rect(0, 65, 300, 18)
+                velocity_bar.centerx = WINDOW_WIDTH // 2
                 pygame.draw.rect(window_surface, (220, 220, 220), velocity_bar)
                 velocity_span = maximum_velocity - minimum_velocity
                 range_start = round(
@@ -207,7 +208,14 @@ def main():
                         ((velocity - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
                     )
                     pygame.draw.line(window_surface, (0, 0, 0), (tick_x, velocity_bar.bottom), (tick_x, velocity_bar.bottom + 4))
-                    tick_label = axis_font.render(str(velocity), True, (0, 0, 0))
+                    tick_label_text = {
+                        27: 'Super Weak',
+                        52: 'Weak',
+                        77: 'Medium',
+                        102: 'Strong',
+                        127: 'Super Strong',
+                    }.get(velocity, str(velocity))
+                    tick_label = axis_font.render(tick_label_text, True, (0, 0, 0))
                     tick_label_rect = tick_label.get_rect(midtop=(tick_x, velocity_bar.bottom + 5))
                     window_surface.blit(tick_label, tick_label_rect)
 
