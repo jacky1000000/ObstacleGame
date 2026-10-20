@@ -122,6 +122,7 @@ def main():
                     received_note_off = None
                     attempt_result_surface = None
                     attempt_active = True
+                    pygame.event.post(pygame.event.Event(reload_mosquito_event))
                     # random velocity must have range 27 and 127
                     minimum_velocity = 27
                     maximum_velocity = 127
@@ -177,14 +178,12 @@ def main():
                             failure_count += 1
                             attempt_result_surface = my_hit_font.render('Failure', True, (128, 0, 128))
                             print(" -> Failure (note-on velocity out of range).")
-                        pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
                         next_attempt_time = time.monotonic() + attempt_pause_seconds
                     elif time.monotonic() >= deadline:
                         failure_count += 1
                         attempt_result_surface = my_hit_font.render('Failure', True, (128, 0, 128))
                         print(" -> Missed (did not receive a full note-on/note-off pair in time).")
-                        pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         attempt_active = False
                         next_attempt_time = time.monotonic() + attempt_pause_seconds
 
@@ -200,13 +199,15 @@ def main():
 
                 # Draw frame.
                 background_color = WHITE
-                if failure_count == 3:
+                if game_over and not lose:
+                    background_color = (255, 192, 203)
+                elif failure_count == max_failures_for_hearts:
                     background_color = (255, 255, 0)
-                elif failure_count >= 4:
+                elif failure_count >= max_failures_for_hearts + 1:
                     background_color = (255, 0, 0)
                 window_surface.fill(background_color)
 
-                if failure_count == 3:
+                if failure_count == max_failures_for_hearts:
                     warning_surface = my_hit_font.render('Warning', True, (0, 0, 0))
                     warning_rect = warning_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 36))
                     window_surface.blit(warning_surface, warning_rect)
