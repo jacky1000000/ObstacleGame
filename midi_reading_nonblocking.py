@@ -203,6 +203,12 @@ def main():
                 elif failure_count >= 4:
                     background_color = (255, 0, 0)
                 window_surface.fill(background_color)
+
+                if failure_count == 3:
+                    warning_surface = my_hit_font.render('Warning', True, (0, 0, 0))
+                    warning_rect = warning_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 36))
+                    window_surface.blit(warning_surface, warning_rect)
+
                 # text_surface = my_font.render(f'Points: {points}', True, (0, 0, 0))
                 status_surface_line1 = my_font.render(
                     f'Attempt: {attempt_number}/{number_of_notes}  Success: {score}',
