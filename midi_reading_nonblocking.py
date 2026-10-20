@@ -197,7 +197,12 @@ def main():
                         game_over = True
 
                 # Draw frame.
-                window_surface.fill(WHITE)
+                background_color = WHITE
+                if failure_count == 3:
+                    background_color = (255, 255, 0)
+                elif failure_count >= 4:
+                    background_color = (255, 0, 0)
+                window_surface.fill(background_color)
                 # text_surface = my_font.render(f'Points: {points}', True, (0, 0, 0))
                 status_surface_line1 = my_font.render(
                     f'Attempt: {attempt_number}/{number_of_notes}  Success: {score}',
@@ -273,7 +278,7 @@ def main():
                     )
                     pygame.draw.polygon(
                         window_surface,
-                        (200, 40, 40),
+                        (0, 102, 204),
                         (
                             (received_velocity_x - 6, velocity_bar.top - 11),
                             (received_velocity_x + 6, velocity_bar.top - 11),
@@ -287,7 +292,7 @@ def main():
 
                 if game_over:
                     end_text = 'You lose.' if lose else 'You win!'
-                    end_surface = my_hit_font.render(end_text, True, (160, 0, 0) if lose else (0, 120, 0))
+                    end_surface = my_hit_font.render(end_text, True, (0, 0, 0) if lose else (0, 120, 0))
                     window_surface.blit(end_surface, (10, 180))
 
                 pygame.display.update()
