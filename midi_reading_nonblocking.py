@@ -208,6 +208,12 @@ def main():
                 # window_surface.blit(text_surface, (10, 0))
                 window_surface.blit(status_surface_line1, (10, 30))
 
+                if attempt_active:
+                    remaining_time = max(0.0, deadline - time.monotonic())
+                    timer_surface = axis_font.render(f'Time left: {int(remaining_time)}s', True, (180, 0, 0))
+                    timer_rect = timer_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 8))
+                    window_surface.blit(timer_surface, timer_rect)
+
                 remaining_hearts = max(0, max_failures_for_hearts - failure_count)
                 heart_size = 18
                 heart_spacing = 28
