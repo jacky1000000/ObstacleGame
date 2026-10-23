@@ -126,8 +126,8 @@ def main():
                     # random velocity must have range 27 and 127
                     minimum_velocity = 27
                     maximum_velocity = 127
-                    random_minimum_velocity = random.randint(minimum_velocity, maximum_velocity - 10)
-                    random_maximum_velocity = random.randint(random_minimum_velocity + 10, maximum_velocity)
+                    random_minimum_velocity = random.randint(minimum_velocity, maximum_velocity - 30)
+                    random_maximum_velocity = random.randint(random_minimum_velocity + 30, maximum_velocity)
                     print(
                         f"Attempt {attempt_number}/{number_of_notes}: "
                         f"Send a note-on/note-off pair within {timeout_seconds} seconds..."
