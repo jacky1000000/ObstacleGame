@@ -1,0 +1,135 @@
+import pygame
+import random
+import sys
+
+# 初始化 Pygame
+pygame.init()
+
+# 遊戲視窗設定
+SCREEN_WIDTH = 400
+SCREEN_HEIGHT = 600
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+pygame.display.set_caption("公路躲避障礙物遊戲")
+
+# 顏色定義
+GRAY = (50, 50, 50)
+WHITE = (255, 255, 255)
+RED = (200, 0, 0)
+BLUE = (0, 0, 200)
+YELLOW = (255, 255, 0)
+
+# 遊戲時鐘與 FPS
+clock = pygame.time.Clock()
+FPS = 60
+
+# 主角車輛設定
+player_width = 40
+player_height = 60
+player_x = (SCREEN_WIDTH - player_width) // 2
+player_y = SCREEN_HEIGHT - player_height - 20
+player_speed = 5
+
+# 障礙物設定
+obstacle_width = 50
+obstacle_height = 50
+obstacle_x = random.randint(50, SCREEN_WIDTH - 50 - obstacle_width)
+obstacle_y = -obstacle_height
+obstacle_speed = 7
+
+# 分數
+score = 0
+font = pygame.font.SysFont("arial", 30)
+
+# 道路中心線動畫變數
+line_y = 0
+line_speed = obstacle_speed
+
+# 遊戲主迴圈
+running = True
+game_over = False
+
+while running:
+    # 1. 事件處理
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+        if event.type == pygame.KEYDOWN and game_over:
+            # 遊戲結束後按任意鍵重啟
+            game_over = False
+            player_x = (SCREEN_WIDTH - player_width) // 2
+            player_y = SCREEN_HEIGHT - player_height - 20
+            player_speed = 5
+            obstacle_y = -obstacle_height
+            obstacle_x = random.randint(50, SCREEN_WIDTH - 50 - obstacle_width)
+            obstacle_speed = 7
+            score = 0
+
+    if not game_over:
+        # 2. 玩家操控移動
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_LEFT] and player_x > 40: # 限制左邊界（留出路肩）
+            player_x -= player_speed
+        if keys[pygame.K_RIGHT] and player_x < SCREEN_WIDTH - 40 - player_width: # 限制右邊界
+            player_x += player_speed
+
+        # 3. 更新障礙物與道路位置（向下移動）
+        obstacle_y += obstacle_speed
+        line_y += obstacle_speed
+        if line_y >= 40:
+            line_y = 0
+
+        # 當障礙物移出螢幕底部，重置到頂部並加分
+        if obstacle_y > SCREEN_HEIGHT:
+            obstacle_y = -obstacle_height
+            obstacle_x = random.randint(50, SCREEN_WIDTH - 50 - obstacle_width)
+            score += 1
+            # 隨機小幅增加速度提升難度
+            obstacle_speed += 1
+
+        # 4. 碰撞檢測
+        # 建立 Pygame Rect 物件來判斷重疊
+        player_rect = pygame.Rect(player_x, player_y, player_width, player_height)
+        obstacle_rect = pygame.Rect(obstacle_x, obstacle_y, obstacle_width, obstacle_height)
+
+        if player_rect.colliderect(obstacle_rect):
+            game_over = True
+
+    # 5. 畫面繪製
+    # 繪製背景與道路
+    print('obstacle_y: ', obstacle_y)
+    print('line_y: ', line_y)
+    print('integer of line_y: ', int(line_y))
+    # print('player_y: ', player_y)
+    screen.fill((30, 100, 30)) # 草地綠色
+    pygame.draw.rect(screen, GRAY, (40, 0, SCREEN_WIDTH - 80, SCREEN_HEIGHT)) # 灰色柏油路
+    
+    # 繪製白色的路肩線
+    pygame.draw.line(screen, WHITE, (40, 0), (40, SCREEN_HEIGHT), 5)
+    pygame.draw.line(screen, WHITE, (SCREEN_WIDTH - 40, 0), (SCREEN_WIDTH - 40, SCREEN_HEIGHT), 5)
+
+    # 繪製動態道路中心虛線
+    for y in range(int(line_y) - 40, SCREEN_HEIGHT, 40):
+        pygame.draw.line(screen, YELLOW, (SCREEN_WIDTH // 2, y), (SCREEN_WIDTH // 2, y + 20), 3)
+
+    # 繪製玩家車輛（藍色）
+    pygame.draw.rect(screen, BLUE, (player_x, player_y, player_width, player_height))
+
+    # 繪製障礙物（紅色）
+    pygame.draw.rect(screen, RED, (obstacle_x, obstacle_y, obstacle_width, obstacle_height))
+
+    # 繪製分數
+    score_text = font.render(f"Score: {score}", True, WHITE)
+    screen.blit(score_text, (10, 10))
+
+    # 繪製遊戲結束字樣
+    if game_over:
+        over_text = font.render("GAME OVER - Press Any Key", True, WHITE)
+        text_rect = over_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
+        screen.blit(over_text, text_rect)
+
+    # 刷新螢幕
+    pygame.display.flip()
+    clock.tick(FPS)
+
+pygame.quit()
+sys.exit()
