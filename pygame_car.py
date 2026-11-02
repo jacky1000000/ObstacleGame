@@ -2,6 +2,12 @@ import pygame
 import random
 import sys
 
+
+def launch_midi_game():
+    import midi_reading_nonblocking
+
+    midi_reading_nonblocking.main()
+
 # 初始化 Pygame
 pygame.init()
 
@@ -47,6 +53,7 @@ line_speed = obstacle_speed
 # 遊戲主迴圈
 running = True
 game_over = False
+start_midi_game_on_exit = False
 
 while running:
     # 1. 事件處理
@@ -93,12 +100,14 @@ while running:
 
         if player_rect.colliderect(obstacle_rect):
             game_over = True
+            start_midi_game_on_exit = True
+            running = False
 
     # 5. 畫面繪製
     # 繪製背景與道路
-    print('obstacle_y: ', obstacle_y)
-    print('line_y: ', line_y)
-    print('integer of line_y: ', int(line_y))
+    # print('obstacle_y: ', obstacle_y)
+    # print('line_y: ', line_y)
+    # print('integer of line_y: ', int(line_y))
     # print('player_y: ', player_y)
     screen.fill((30, 100, 30)) # 草地綠色
     pygame.draw.rect(screen, GRAY, (40, 0, SCREEN_WIDTH - 80, SCREEN_HEIGHT)) # 灰色柏油路
@@ -132,4 +141,6 @@ while running:
     clock.tick(FPS)
 
 pygame.quit()
+if start_midi_game_on_exit:
+    launch_midi_game()
 sys.exit()
