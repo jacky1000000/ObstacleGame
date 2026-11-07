@@ -88,7 +88,7 @@ def main():
             main_clock = pygame.time.Clock()
 
             number_of_notes = 10
-            maximum_fail_rate_allowed = 0.5
+            maximum_fail_rate_allowed = 0.9
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
             timeout_seconds = 1
             attempt_pause_seconds = 0
