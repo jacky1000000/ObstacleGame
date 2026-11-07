@@ -40,7 +40,7 @@ obstacle_width = 50
 obstacle_height = 50
 obstacle_x = random.randint(50, SCREEN_WIDTH - 50 - obstacle_width)
 obstacle_y = -obstacle_height
-obstacle_speed = 7
+obstacle_speed = 5
 
 # 分數
 score = 0
@@ -68,7 +68,7 @@ while running:
             player_speed = 5
             obstacle_y = -obstacle_height
             obstacle_x = random.randint(50, SCREEN_WIDTH - 50 - obstacle_width)
-            obstacle_speed = 7
+            obstacle_speed = 5
             score = 0
 
     if not game_over:
@@ -92,6 +92,11 @@ while running:
             score += 1
             # 隨機小幅增加速度提升難度
             obstacle_speed += 1
+
+        # 分數達到 20 分時結束遊戲（不啟動 MIDI 遊戲）
+        if score >= 20:
+            game_over = True
+            running = False
 
         # 4. 碰撞檢測
         # 建立 Pygame Rect 物件來判斷重疊
