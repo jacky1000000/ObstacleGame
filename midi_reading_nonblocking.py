@@ -59,7 +59,7 @@ def main():
     
     if not input_ports:
         print("\nNo MIDI devices found. Please plug in a device and try again.")
-        return
+        return False
 
     # 2. Select a port (Defaults to the first available device)
     port_index = 0  
@@ -98,6 +98,7 @@ def main():
             failure_count = 0
             lose = False
             game_over = False
+            window_closed = False
 
             attempt_active = False
             deadline = 0.0
@@ -138,6 +139,8 @@ def main():
                 for event in pygame.event.get():
                     if event.type == QUIT:
                         running = False
+                        window_closed = True
+                        print("Window closed.")
                     elif event.type == reload_mosquito_event and not game_over:
                         mosquito.kill()
                         random_x, random_y = get_random_position(WINDOW_WIDTH, WINDOW_HEIGHT, IMAGEWIDTH, IMAGEHEIGHT)
@@ -189,11 +192,11 @@ def main():
 
                 if not game_over:
                     if failure_count / number_of_notes > maximum_fail_rate_allowed:
-                        print("You lose.")
+                        print("You lose. The game ended.")
                         lose = True
                         game_over = True
                     elif attempt_number >= number_of_notes and not attempt_active:
-                        print("You win!")
+                        print("You win! Please continue car game.")
                         print(f"Final score: {score}. Failure count: {failure_count}")
                         game_over = True
 
@@ -299,7 +302,7 @@ def main():
                     window_surface.blit(attempt_result_surface, (10, 145))
 
                 if game_over:
-                    end_text = 'You lose.' if lose else 'You win!'
+                    end_text = 'You lose. The game ended.' if lose else 'You win! Please continue car game.'
                     end_surface = my_hit_font.render(end_text, True, (0, 0, 0) if lose else (0, 120, 0))
                     window_surface.blit(end_surface, (10, 180))
 
@@ -307,6 +310,8 @@ def main():
                 main_clock.tick(FPS)
 
             pygame.quit()
+            # 關閉視窗或落敗時回傳 False（不回到車遊戲）；獲勝才回傳 True
+            return not lose and not window_closed
 
             # # 4. Continually poll and block for incoming messages
             # for message in inport:
@@ -320,6 +325,7 @@ def main():
                     
     except KeyboardInterrupt:
         print("\nStopping MIDI listener. Exiting smoothly.")
+        return False
 
 if __name__ == "__main__":
     main()

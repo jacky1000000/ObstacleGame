@@ -4,9 +4,10 @@ import sys
 
 
 def launch_midi_game():
+    """執行 MIDI 遊戲；回傳 True 表示獲勝（可回到車遊戲），False 表示落敗。"""
     import midi_reading_nonblocking
 
-    midi_reading_nonblocking.main()
+    return midi_reading_nonblocking.main()
 
 # 遊戲視窗設定
 SCREEN_WIDTH = 400
@@ -145,14 +146,15 @@ def run_car_game(score, obstacle_speed, player_speed):
     return start_midi_game_on_exit, score, obstacle_speed, player_speed
 
 
-# 撞車 → MIDI 遊戲 → 回到車遊戲（延續分數與速度）；達 20 分或關閉視窗則結束程式
+# 撞車 → MIDI 遊戲 → 獲勝才回到車遊戲（延續分數與速度）；達 20 分、MIDI 落敗或關閉視窗則結束程式
 score = 0
 obstacle_speed = 5
 player_speed = 5
 while True:
     crashed, score, obstacle_speed, player_speed = run_car_game(score, obstacle_speed, player_speed)
     if crashed:
-        launch_midi_game()
+        if not launch_midi_game():
+            break  # MIDI 遊戲落敗，結束程式
     else:
         break
 
