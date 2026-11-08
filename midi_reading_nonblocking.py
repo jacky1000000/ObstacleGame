@@ -13,7 +13,7 @@ print("Pygame test initialized")
 
 def get_random_position(widow_width, window_height, image_width, image_height):
     random_x = random.randint(image_width, widow_width - image_width)
-    random_y = random.randint(image_height, window_height - image_height)
+    random_y = random.randint(220, window_height - image_height)
 
     return random_x, random_y
 
@@ -91,111 +91,129 @@ def main():
             maximum_fail_rate_allowed = 0.9
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
             timeout_seconds = 1
-            attempt_pause_seconds = 0
 
-            attempt_number = 0
+            minimum_velocity = 27
+            maximum_velocity = 127
+
+            # Pre-generate all required notes so players know all required notes upfront
+            required_notes = []
+            for i in range(number_of_notes):
+                r_min = random.randint(minimum_velocity, maximum_velocity - 30)
+                r_max = random.randint(r_min + 30, maximum_velocity)
+                required_notes.append({
+                    'index': i + 1,
+                    'min_v': r_min,
+                    'max_v': r_max,
+                    'status': 'pending',  # 'pending', 'active', 'success', 'failure', 'missed'
+                    'played_velocity': None,
+                })
+
+            current_note_index = 0
+            required_notes[0]['status'] = 'active'
+
             score = 0
             failure_count = 0
             lose = False
             game_over = False
             window_closed = False
 
-            attempt_active = False
-            deadline = 0.0
-            next_attempt_time = 0.0
+            attempt_active = True
+            deadline = time.monotonic() + timeout_seconds
             received_note_on = None
-            received_note_off = None
+
+            print(f"Generated all {number_of_notes} required notes for this game:")
+            for note_info in required_notes:
+                print(f"  Note #{note_info['index']}: Velocity range {note_info['min_v']} - {note_info['max_v']}")
+            # print(f"Play note #1 within {timeout_seconds} seconds...")
 
             running = True
             while running:
-                # Start a new MIDI attempt only when the previous one is resolved.
-                if (
-                    not game_over
-                    and not attempt_active
-                    and attempt_number < number_of_notes
-                    and time.monotonic() >= next_attempt_time
-                ):
-                    while inport.receive(block=False) is not None:
-                        pass
-                    attempt_number += 1
-                    deadline = time.monotonic() + timeout_seconds
-                    received_note_on = None
-                    received_note_off = None
-                    attempt_result_surface = None
-                    attempt_active = True
-                    pygame.event.post(pygame.event.Event(reload_mosquito_event))
-                    # random velocity must have range 27 and 127
-                    minimum_velocity = 27
-                    maximum_velocity = 127
-                    random_minimum_velocity = random.randint(minimum_velocity, maximum_velocity - 30)
-                    random_maximum_velocity = random.randint(random_minimum_velocity + 30, maximum_velocity)
-                    print(
-                        f"Attempt {attempt_number}/{number_of_notes}: "
-                        f"Send a note-on/note-off pair within {timeout_seconds} seconds..."
-                        f"Random minimum velocity: {random_minimum_velocity}, Random maximum velocity: {random_maximum_velocity}"
-                    )
-
                 # Handle window events every frame so the app stays responsive.
                 for event in pygame.event.get():
                     if event.type == QUIT:
                         running = False
-                        window_closed = True
-                        print("Window closed.")
+                        # window_closed = True
+                        # print("Window closed.")
+                    elif event.type == pygame.KEYDOWN and game_over:
+                        running = False
                     elif event.type == reload_mosquito_event and not game_over:
                         mosquito.kill()
                         random_x, random_y = get_random_position(WINDOW_WIDTH, WINDOW_HEIGHT, IMAGEWIDTH, IMAGEHEIGHT)
                         mosquito = Mosquito(IMAGEWIDTH, IMAGEHEIGHT, random_x, random_y, WINDOW_WIDTH, WINDOW_HEIGHT)
-                    # elif event.type == MOUSEBUTTONDOWN:
-                    #     if random_x < pygame.mouse.get_pos()[0] < random_x + IMAGEWIDTH and random_y < pygame.mouse.get_pos()[1] < random_y + IMAGEHEIGHT:
-                    #         mosquito.kill()
-                    #         random_x, random_y = get_random_position(WINDOW_WIDTH, WINDOW_HEIGHT, IMAGEWIDTH, IMAGEHEIGHT)
-                    #         mosquito = Mosquito(IMAGEWIDTH, IMAGEHEIGHT, random_x, random_y, WINDOW_WIDTH, WINDOW_HEIGHT)
-                    #         hit_text_surface = my_hit_font.render('Hit!!', True, (0, 0, 0))
-                            # points += 5
 
                 # Non-blocking MIDI polling integrated into the frame loop.
-                if attempt_active:
+                if attempt_active and not game_over and current_note_index < number_of_notes:
+                    current_target = required_notes[current_note_index]
+                    target_min_v = current_target['min_v']
+                    target_max_v = current_target['max_v']
+
+                    note_handled = False
                     while True:
                         message = inport.receive(block=False)
                         if message is None:
                             break
 
                         is_note_on = message.type == 'note_on' and message.velocity > 0
-                        is_note_off = message.type == 'note_off' or (message.type == 'note_on' and message.velocity == 0)
-
-                        if is_note_on and received_note_on is None:
+                        if is_note_on:
+                            played_velocity = message.velocity
                             received_note_on = message
-                        elif is_note_off and received_note_on is not None and message.note == received_note_on.note:
-                            received_note_off = message
+                            current_target['played_velocity'] = played_velocity
+
+                            print(f" -> Note #{current_note_index + 1}/{number_of_notes} received: {message}")
+                            print(f"    Velocity: {played_velocity}, Target: {target_min_v} to {target_max_v}")
+
+                            if target_min_v <= played_velocity <= target_max_v:
+                                score += 1
+                                current_target['status'] = 'success'
+                                attempt_result_surface = my_hit_font.render(
+                                    f"Note #{current_note_index + 1}: Success! ({played_velocity})", True, (0, 140, 0)
+                                )
+                                print("    -> Success!")
+                            else:
+                                failure_count += 1
+                                current_target['status'] = 'failure'
+                                attempt_result_surface = my_hit_font.render(
+                                    f"Note #{current_note_index + 1}: Failure ({played_velocity})", True, (200, 0, 0)
+                                )
+                                print("    -> Failure (velocity out of range).")
+
+                            # Relocate mosquito on hit
+                            pygame.event.post(pygame.event.Event(reload_mosquito_event))
+
+                            # Advance to next note
+                            current_note_index += 1
+                            if current_note_index < number_of_notes:
+                                required_notes[current_note_index]['status'] = 'active'
+                                deadline = time.monotonic() + timeout_seconds
+                            else:
+                                attempt_active = False
+
+                            note_handled = True
                             break
 
-                    # Scoress should be added if note-on velocity is within the required range. Otherwise it is a failure.
-                    if received_note_on is not None and received_note_off is not None:
-                        print(f" -> Received pair: {received_note_on} -> {received_note_off}")
-                        print('note-on velocity:', received_note_on.velocity)
-                        print('required velocity:', random_minimum_velocity, 'to', random_maximum_velocity)
-                        if random_minimum_velocity <= received_note_on.velocity <= random_maximum_velocity:
-                            score += 1
-                            attempt_result_surface = my_hit_font.render('Success', True, (128, 0, 128))
-                        else:
+                    if not note_handled and attempt_active:
+                        if time.monotonic() >= deadline:
                             failure_count += 1
-                            attempt_result_surface = my_hit_font.render('Failure', True, (128, 0, 128))
-                            print(" -> Failure (note-on velocity out of range).")
-                        attempt_active = False
-                        next_attempt_time = time.monotonic() + attempt_pause_seconds
-                    elif time.monotonic() >= deadline:
-                        failure_count += 1
-                        attempt_result_surface = my_hit_font.render('Failure', True, (128, 0, 128))
-                        print(" -> Missed (did not receive a full note-on/note-off pair in time).")
-                        attempt_active = False
-                        next_attempt_time = time.monotonic() + attempt_pause_seconds
+                            current_target['status'] = 'missed'
+                            attempt_result_surface = my_hit_font.render(
+                                f"Note #{current_note_index + 1}: Missed (Timeout)", True, (200, 0, 0)
+                            )
+                            print(f" -> Note #{current_note_index + 1} missed in time.")
+
+                            pygame.event.post(pygame.event.Event(reload_mosquito_event))
+                            current_note_index += 1
+                            if current_note_index < number_of_notes:
+                                required_notes[current_note_index]['status'] = 'active'
+                                deadline = time.monotonic() + timeout_seconds
+                            else:
+                                attempt_active = False
 
                 if not game_over:
                     if failure_count / number_of_notes > maximum_fail_rate_allowed:
                         print("You lose. The game ended.")
                         lose = True
                         game_over = True
-                    elif attempt_number >= number_of_notes and not attempt_active:
+                    elif current_note_index >= number_of_notes and not attempt_active:
                         print("You win! Please continue car game.")
                         print(f"Final score: {score}. Failure count: {failure_count}")
                         game_over = True
@@ -215,17 +233,15 @@ def main():
                     warning_rect = warning_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 36))
                     window_surface.blit(warning_surface, warning_rect)
 
-                # text_surface = my_font.render(f'Points: {points}', True, (0, 0, 0))
                 status_surface_line1 = my_font.render(
-                    f'Attempt: {attempt_number}/{number_of_notes}  Success: {score}',
+                    f'Note: {min(current_note_index + 1, number_of_notes)}/{number_of_notes}  Success: {score}',
                     True,
                     (0, 0, 0),
                 )
                 window_surface.blit(mosquito.image, mosquito.rect)
-                # window_surface.blit(text_surface, (10, 0))
-                window_surface.blit(status_surface_line1, (10, 30))
+                window_surface.blit(status_surface_line1, (10, 25))
 
-                if attempt_active:
+                if attempt_active and current_note_index < number_of_notes:
                     remaining_time = max(0.0, deadline - time.monotonic())
                     timer_surface = axis_font.render(f'Time left: {int(remaining_time)}s', True, (180, 0, 0))
                     timer_rect = timer_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 8))
@@ -247,15 +263,21 @@ def main():
                         filled=heart_index < remaining_hearts,
                     )
 
-                velocity_bar = pygame.Rect(0, 65, 300, 18)
+                velocity_bar = pygame.Rect(0, 50, 300, 16)
                 velocity_bar.centerx = WINDOW_WIDTH // 2
                 pygame.draw.rect(window_surface, (220, 220, 220), velocity_bar)
                 velocity_span = maximum_velocity - minimum_velocity
+                if current_note_index < number_of_notes:
+                    active_min_v = required_notes[current_note_index]['min_v']
+                    active_max_v = required_notes[current_note_index]['max_v']
+                else:
+                    active_min_v = required_notes[-1]['min_v']
+                    active_max_v = required_notes[-1]['max_v']
                 range_start = round(
-                    ((random_minimum_velocity - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
+                    ((active_min_v - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
                 )
                 range_end = round(
-                    ((random_maximum_velocity - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
+                    ((active_max_v - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
                 )
                 range_width = min(max(2, range_end - range_start + 1), velocity_bar.width - range_start)
                 pygame.draw.rect(
@@ -277,7 +299,7 @@ def main():
                         127: 'Super Strong',
                     }.get(velocity, str(velocity))
                     tick_label = axis_font.render(tick_label_text, True, (0, 0, 0))
-                    tick_label_rect = tick_label.get_rect(midtop=(tick_x, velocity_bar.bottom + 5))
+                    tick_label_rect = tick_label.get_rect(midtop=(tick_x, velocity_bar.bottom + 4))
                     window_surface.blit(tick_label, tick_label_rect)
 
                 if received_note_on is not None:
@@ -298,13 +320,73 @@ def main():
                         ),
                     )
 
+                # Render all required notes on screen
+                card_width = 70
+                card_height = 52
+                card_gap = 6
+                total_cards_width = (number_of_notes * card_width) + ((number_of_notes - 1) * card_gap)
+                cards_start_x = (WINDOW_WIDTH - total_cards_width) // 2
+                cards_y = 96
+
+                for i, note_info in enumerate(required_notes):
+                    card_rect = pygame.Rect(
+                        cards_start_x + i * (card_width + card_gap),
+                        cards_y,
+                        card_width,
+                        card_height,
+                    )
+                    status = note_info['status']
+                    if status == 'success':
+                        bg_color = (220, 255, 220)
+                        border_color = (0, 150, 0)
+                        border_width = 2
+                    elif status in ('failure', 'missed'):
+                        bg_color = (255, 225, 225)
+                        border_color = (220, 0, 0)
+                        border_width = 2
+                    elif status == 'active':
+                        bg_color = (255, 255, 190)
+                        border_color = (0, 102, 204)
+                        border_width = 3
+                    else:  # pending
+                        bg_color = (245, 245, 245)
+                        border_color = (190, 190, 190)
+                        border_width = 1
+
+                    pygame.draw.rect(window_surface, bg_color, card_rect, border_radius=4)
+                    pygame.draw.rect(window_surface, border_color, card_rect, border_width, border_radius=4)
+
+                    # Note label: #1, #2...
+                    num_text = axis_font.render(f"#{i + 1}", True, (0, 0, 0))
+                    num_rect = num_text.get_rect(center=(card_rect.centerx, card_rect.top + 10))
+                    window_surface.blit(num_text, num_rect)
+
+                    # Target range: "45-78"
+                    range_text = axis_font.render(f"{note_info['min_v']}-{note_info['max_v']}", True, (40, 40, 40))
+                    range_rect = range_text.get_rect(center=(card_rect.centerx, card_rect.top + 25))
+                    window_surface.blit(range_text, range_rect)
+
+                    # Status / Result
+                    if status == 'success':
+                        res_text = axis_font.render(f"OK ({note_info['played_velocity']})", True, (0, 140, 0))
+                    elif status == 'failure':
+                        res_text = axis_font.render(f"X ({note_info['played_velocity']})", True, (200, 0, 0))
+                    elif status == 'missed':
+                        res_text = axis_font.render("Miss", True, (200, 0, 0))
+                    elif status == 'active':
+                        res_text = axis_font.render("PLAY", True, (0, 102, 204))
+                    else:
+                        res_text = axis_font.render("-", True, (140, 140, 140))
+                    res_rect = res_text.get_rect(center=(card_rect.centerx, card_rect.top + 40))
+                    window_surface.blit(res_text, res_rect)
+
                 if attempt_result_surface:
-                    window_surface.blit(attempt_result_surface, (10, 145))
+                    window_surface.blit(attempt_result_surface, (10, 158))
 
                 if game_over:
-                    end_text = 'You lose. The game ended.' if lose else 'You win! Please continue car game.'
+                    end_text = 'You lose. The game ended.' if lose else 'You win! Press any key or close window to continue car game.'
                     end_surface = my_hit_font.render(end_text, True, (0, 0, 0) if lose else (0, 120, 0))
-                    window_surface.blit(end_surface, (10, 180))
+                    window_surface.blit(end_surface, (10, 185))
 
                 pygame.display.update()
                 main_clock.tick(FPS)

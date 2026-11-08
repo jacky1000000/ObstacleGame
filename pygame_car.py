@@ -91,7 +91,7 @@ def run_car_game(score, obstacle_speed, player_speed):
                 print(f"Obstacle speed: {obstacle_speed}, Player speed: {player_speed}, Score: {score}")
 
             # 分數達到 20 分時結束遊戲（不啟動 MIDI 遊戲）
-            if score >= 5:
+            if score >= 10:
                 game_over = True
                 running = False
 
