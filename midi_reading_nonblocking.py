@@ -124,7 +124,7 @@ def main():
                     'index': i + 1,
                     'min_v': r_min,
                     'max_v': r_max,
-                    'velocity_for_sound': (r_min+r_max)/2,
+                    'target': (r_min+r_max)/2,
                     'status': 'pending',  # 'pending', 'active', 'success', 'failure', 'missed'
                     'played_velocity': None,
                 })
@@ -149,7 +149,7 @@ def main():
             for i, note_info in enumerate(required_notes):
                 # freq = scale_frequencies[i % len(scale_frequencies)]
                 freq = 440.0  # Default to A4 for all notes
-                vol = max(0.15, min(1.0, note_info['velocity_for_sound'] / 127.0))
+                vol = max(0.15, min(1.0, note_info['target'] / 127.0))
                 sound = create_note_sound(freq, duration_ms=280, volume=vol, sample_rate=sample_rate, channels=channels)
                 note_sounds.append(sound)
 
@@ -171,7 +171,7 @@ def main():
 
             print(f"Generated all {number_of_notes} required notes for this game:")
             for note_info in required_notes:
-                print(f"  Note #{note_info['index']}: Target {note_info['velocity_for_sound']}, Velocity range {note_info['min_v']} - {note_info['max_v']}")
+                print(f"  Note #{note_info['index']}: Target {note_info['target']}, Velocity range {note_info['min_v']} - {note_info['max_v']}")
             print("Previewing sound effects for the 10 notes before hitting note #1...")
 
             running = True
@@ -464,10 +464,12 @@ def main():
                     num_rect = num_text.get_rect(center=(card_rect.centerx, card_rect.top + 10))
                     window_surface.blit(num_text, num_rect)
 
-                    # Target range: "45-78"
-                    range_text = axis_font.render(f"{note_info['min_v']}-{note_info['max_v']}", True, (40, 40, 40))
-                    range_rect = range_text.get_rect(center=(card_rect.centerx, card_rect.top + 25))
-                    window_surface.blit(range_text, range_rect)
+                    # Target value
+                    target_val = note_info['target']
+                    target_str = f"{target_val:g}" if isinstance(target_val, (int, float)) else str(target_val)
+                    target_text = axis_font.render(target_str, True, (40, 40, 40))
+                    target_rect = target_text.get_rect(center=(card_rect.centerx, card_rect.top + 25))
+                    window_surface.blit(target_text, target_rect)
 
                     # Status / Result
                     if is_current_preview:
