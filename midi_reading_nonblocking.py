@@ -104,6 +104,7 @@ def main():
                     'index': i + 1,
                     'min_v': r_min,
                     'max_v': r_max,
+                    'velocity_for_sound': (r_min+r_max)/2,
                     'status': 'pending',  # 'pending', 'active', 'success', 'failure', 'missed'
                     'played_velocity': None,
                 })
@@ -123,7 +124,7 @@ def main():
 
             print(f"Generated all {number_of_notes} required notes for this game:")
             for note_info in required_notes:
-                print(f"  Note #{note_info['index']}: Velocity range {note_info['min_v']} - {note_info['max_v']}")
+                print(f"  Note #{note_info['index']}: Target {note_info['velocity_for_sound']}, Velocity range {note_info['min_v']} - {note_info['max_v']}")
             # print(f"Play note #1 within {timeout_seconds} seconds...")
 
             running = True
