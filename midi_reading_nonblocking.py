@@ -132,8 +132,8 @@ def main():
                 for event in pygame.event.get():
                     if event.type == QUIT:
                         running = False
-                        # window_closed = True
-                        # print("Window closed.")
+                        if not (game_over and not lose):
+                            window_closed = True
                     elif event.type == pygame.KEYDOWN and game_over:
                         running = False
                     elif event.type == reload_mosquito_event and not game_over:
@@ -392,8 +392,8 @@ def main():
                 main_clock.tick(FPS)
 
             pygame.quit()
-            # 關閉視窗或落敗時回傳 False（不回到車遊戲）；獲勝才回傳 True
-            return not lose and not window_closed
+            # 獲勝時關閉視窗或按鍵結束皆可回到車遊戲；中途關閉視窗或落敗則回傳 False 結束遊戲
+            return game_over and not lose and not window_closed
 
             # # 4. Continually poll and block for incoming messages
             # for message in inport:
