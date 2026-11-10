@@ -110,7 +110,7 @@ def main():
             number_of_notes = 10
             maximum_fail_rate_allowed = 0.9
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
-            timeout_seconds = 2
+            timeout_seconds = 3
 
             minimum_velocity = 27
             maximum_velocity = 127
@@ -147,7 +147,8 @@ def main():
 
             note_sounds = []
             for i, note_info in enumerate(required_notes):
-                freq = scale_frequencies[i % len(scale_frequencies)]
+                # freq = scale_frequencies[i % len(scale_frequencies)]
+                freq = 440.0  # Default to A4 for all notes
                 vol = max(0.15, min(1.0, note_info['velocity_for_sound'] / 127.0))
                 sound = create_note_sound(freq, duration_ms=280, volume=vol, sample_rate=sample_rate, channels=channels)
                 note_sounds.append(sound)
