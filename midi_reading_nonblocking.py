@@ -238,9 +238,11 @@ def main():
                             received_note_on = message
                             current_target['played_velocity'] = played_velocity
 
-                            # Play feedback sound when player hits note
-                            if note_sounds and current_note_index < len(note_sounds) and note_sounds[current_note_index]:
-                                note_sounds[current_note_index].play()
+                            # Play feedback sound based on velocity hit by player
+                            hit_vol = max(0.15, min(1.0, played_velocity / 127.0))
+                            hit_sound = create_note_sound(freq, duration_ms=280, volume=hit_vol, sample_rate=sample_rate, channels=channels)
+                            if hit_sound:
+                                hit_sound.play()
 
                             print(f" -> Note #{current_note_index + 1}/{number_of_notes} received: {message}")
                             print(f"    Velocity: {played_velocity}, Target: {target_min_v} to {target_max_v}")
