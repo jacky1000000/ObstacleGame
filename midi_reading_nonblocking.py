@@ -1,4 +1,4 @@
-import mido, time, sys, random
+import mido, time, sys, random, array, math
 import pygame
 from pygame.locals import Color, QUIT, MOUSEBUTTONDOWN, USEREVENT, USEREVENT
 
@@ -10,6 +10,26 @@ IMAGEHEIGHT = 200
 FPS = 60
 
 print("Pygame test initialized")
+
+def create_note_sound(frequency, duration_ms, volume, sample_rate=44100, channels=2):
+    """Synthesize a bell/piano-like PCM chime with attack and exponential decay."""
+    num_samples = int(sample_rate * (duration_ms / 1000.0))
+    buf = array.array('h')
+    for i in range(num_samples):
+        t = i / sample_rate
+        attack_samples = max(1, int(sample_rate * 0.01))
+        if i < attack_samples:
+            env = i / attack_samples
+        else:
+            env = math.exp(-3.2 * (i - attack_samples) / (num_samples - attack_samples))
+        # Fundamental + subtle 2nd harmonic
+        sine1 = math.sin(2.0 * math.pi * frequency * t)
+        sine2 = 0.25 * math.sin(4.0 * math.pi * frequency * t)
+        val = int(volume * env * 26000.0 * (sine1 + sine2) / 1.25)
+        val = max(-32767, min(32767, val))
+        for _ in range(channels):
+            buf.append(val)
+    return pygame.mixer.Sound(buffer=buf)
 
 def get_random_position(widow_width, window_height, image_width, image_height):
     random_x = random.randint(image_width, widow_width - image_width)
@@ -90,7 +110,7 @@ def main():
             number_of_notes = 10
             maximum_fail_rate_allowed = 0.9
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
-            timeout_seconds = 1
+            timeout_seconds = 2
 
             minimum_velocity = 27
             maximum_velocity = 127
@@ -109,23 +129,49 @@ def main():
                     'played_velocity': None,
                 })
 
-            current_note_index = 0
-            required_notes[0]['status'] = 'active'
+            # Sound mixer and note sound effects generation
+            if not pygame.mixer.get_init():
+                try:
+                    pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
+                except Exception as e:
+                    print(f"Mixer initialization error: {e}")
 
+            mixer_info = pygame.mixer.get_init()
+            sample_rate = mixer_info[0] if mixer_info else 44100
+            channels = mixer_info[2] if mixer_info else 2
+
+            scale_frequencies = [
+                261.63, 293.66, 329.63, 349.23, 392.00,
+                440.00, 493.88, 523.25, 587.33, 659.25,
+            ]
+
+            note_sounds = []
+            for i, note_info in enumerate(required_notes):
+                freq = scale_frequencies[i % len(scale_frequencies)]
+                vol = max(0.15, min(1.0, note_info['velocity_for_sound'] / 127.0))
+                sound = create_note_sound(freq, duration_ms=280, volume=vol, sample_rate=sample_rate, channels=channels)
+                note_sounds.append(sound)
+
+            is_previewing = True
+            preview_index = -1
+            next_preview_time = time.monotonic() + 0.35
+            preview_step_duration = 0.40
+
+            current_note_index = 0
             score = 0
             failure_count = 0
             lose = False
             game_over = False
             window_closed = False
 
-            attempt_active = True
-            deadline = time.monotonic() + timeout_seconds
+            attempt_active = False
+            deadline = 0.0
             received_note_on = None
 
             print(f"Generated all {number_of_notes} required notes for this game:")
             for note_info in required_notes:
                 print(f"  Note #{note_info['index']}: Target {note_info['velocity_for_sound']}, Velocity range {note_info['min_v']} - {note_info['max_v']}")
-            # print(f"Play note #1 within {timeout_seconds} seconds...")
+            print("Previewing sound effects for the 10 notes before hitting note #1...")
 
             running = True
             while running:
@@ -135,12 +181,43 @@ def main():
                         running = False
                         if not (game_over and not lose):
                             window_closed = True
-                    elif event.type == pygame.KEYDOWN and game_over:
-                        running = False
+                    elif event.type == pygame.KEYDOWN:
+                        if game_over:
+                            running = False
+                        elif is_previewing and event.key in (pygame.K_SPACE, pygame.K_RETURN):
+                            # Skip preview and begin playing immediately
+                            is_previewing = False
+                            preview_index = -1
+                            while inport.receive(block=False) is not None:
+                                pass
+                            attempt_active = True
+                            current_note_index = 0
+                            required_notes[0]['status'] = 'active'
+                            deadline = time.monotonic() + timeout_seconds
                     elif event.type == reload_mosquito_event and not game_over:
                         mosquito.kill()
                         random_x, random_y = get_random_position(WINDOW_WIDTH, WINDOW_HEIGHT, IMAGEWIDTH, IMAGEHEIGHT)
                         mosquito = Mosquito(IMAGEWIDTH, IMAGEHEIGHT, random_x, random_y, WINDOW_WIDTH, WINDOW_HEIGHT)
+
+                # Sound effect demonstration for the 10 notes before hitting note 1
+                if is_previewing:
+                    if time.monotonic() >= next_preview_time:
+                        preview_index += 1
+                        if preview_index < number_of_notes:
+                            if note_sounds and preview_index < len(note_sounds) and note_sounds[preview_index]:
+                                note_sounds[preview_index].play()
+                            next_preview_time = time.monotonic() + preview_step_duration
+                        else:
+                            # Finished previewing all 10 notes
+                            is_previewing = False
+                            preview_index = -1
+                            while inport.receive(block=False) is not None:
+                                pass
+                            attempt_active = True
+                            current_note_index = 0
+                            required_notes[0]['status'] = 'active'
+                            deadline = time.monotonic() + timeout_seconds
+                            print(f"Preview complete! Play note #1 within {timeout_seconds} seconds...")
 
                 # Non-blocking MIDI polling integrated into the frame loop.
                 if attempt_active and not game_over and current_note_index < number_of_notes:
@@ -159,6 +236,10 @@ def main():
                             played_velocity = message.velocity
                             received_note_on = message
                             current_target['played_velocity'] = played_velocity
+
+                            # Play feedback sound when player hits note
+                            if note_sounds and current_note_index < len(note_sounds) and note_sounds[current_note_index]:
+                                note_sounds[current_note_index].play()
 
                             print(f" -> Note #{current_note_index + 1}/{number_of_notes} received: {message}")
                             print(f"    Velocity: {played_velocity}, Target: {target_min_v} to {target_max_v}")
@@ -234,19 +315,30 @@ def main():
                     warning_rect = warning_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 36))
                     window_surface.blit(warning_surface, warning_rect)
 
-                status_surface_line1 = my_font.render(
-                    f'Note: {min(current_note_index + 1, number_of_notes)}/{number_of_notes}  Success: {score}',
-                    True,
-                    (0, 0, 0),
-                )
+                if is_previewing:
+                    status_surface_line1 = my_font.render(
+                        f'Demonstrating notes: {max(0, preview_index + 1)}/{number_of_notes}',
+                        True,
+                        (0, 50, 150),
+                    )
+                else:
+                    status_surface_line1 = my_font.render(
+                        f'Note: {min(current_note_index + 1, number_of_notes)}/{number_of_notes}  Success: {score}',
+                        True,
+                        (0, 0, 0),
+                    )
                 window_surface.blit(mosquito.image, mosquito.rect)
                 window_surface.blit(status_surface_line1, (10, 25))
 
-                if attempt_active and current_note_index < number_of_notes:
+                if attempt_active and not is_previewing and current_note_index < number_of_notes:
                     remaining_time = max(0.0, deadline - time.monotonic())
                     timer_surface = axis_font.render(f'Time left: {int(remaining_time)}s', True, (180, 0, 0))
                     timer_rect = timer_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 8))
                     window_surface.blit(timer_surface, timer_rect)
+                elif is_previewing:
+                    preview_surface = axis_font.render('Listening to 10 notes... (Press Space to skip)', True, (70, 70, 70))
+                    preview_rect = preview_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 8))
+                    window_surface.blit(preview_surface, preview_rect)
 
                 remaining_hearts = max(0, max_failures_for_hearts - failure_count)
                 heart_size = 18
@@ -268,7 +360,10 @@ def main():
                 velocity_bar.centerx = WINDOW_WIDTH // 2
                 pygame.draw.rect(window_surface, (220, 220, 220), velocity_bar)
                 velocity_span = maximum_velocity - minimum_velocity
-                if current_note_index < number_of_notes:
+                if is_previewing and 0 <= preview_index < number_of_notes:
+                    active_min_v = required_notes[preview_index]['min_v']
+                    active_max_v = required_notes[preview_index]['max_v']
+                elif current_note_index < number_of_notes:
                     active_min_v = required_notes[current_note_index]['min_v']
                     active_max_v = required_notes[current_note_index]['max_v']
                 else:
@@ -337,7 +432,13 @@ def main():
                         card_height,
                     )
                     status = note_info['status']
-                    if status == 'success':
+                    is_current_preview = (is_previewing and i == preview_index)
+
+                    if is_current_preview:
+                        bg_color = (210, 235, 255)
+                        border_color = (0, 120, 255)
+                        border_width = 3
+                    elif status == 'success':
                         bg_color = (220, 255, 220)
                         border_color = (0, 150, 0)
                         border_width = 2
@@ -345,7 +446,7 @@ def main():
                         bg_color = (255, 225, 225)
                         border_color = (220, 0, 0)
                         border_width = 2
-                    elif status == 'active':
+                    elif status == 'active' and not is_previewing:
                         bg_color = (255, 255, 190)
                         border_color = (0, 102, 204)
                         border_width = 3
@@ -368,13 +469,15 @@ def main():
                     window_surface.blit(range_text, range_rect)
 
                     # Status / Result
-                    if status == 'success':
+                    if is_current_preview:
+                        res_text = axis_font.render("SOUND", True, (0, 102, 204))
+                    elif status == 'success':
                         res_text = axis_font.render(f"OK ({note_info['played_velocity']})", True, (0, 140, 0))
                     elif status == 'failure':
                         res_text = axis_font.render(f"X ({note_info['played_velocity']})", True, (200, 0, 0))
                     elif status == 'missed':
                         res_text = axis_font.render("Miss", True, (200, 0, 0))
-                    elif status == 'active':
+                    elif status == 'active' and not is_previewing:
                         res_text = axis_font.render("PLAY", True, (0, 102, 204))
                     else:
                         res_text = axis_font.render("-", True, (140, 140, 140))
