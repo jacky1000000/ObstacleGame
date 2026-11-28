@@ -404,10 +404,15 @@ def main():
                                     hit_sound.play()
 
                                 print(f" -> Note #{current_note_index + 1}/{number_of_notes} received: {message}")
-                                print(
-                                    f"    Velocity: {played_velocity}, Target: {target_min_v} to {target_max_v} "
-                                    f"(recorded, waiting for timeout)"
-                                )
+                                print(f"    Velocity: {played_velocity}, Target: {target_min_v} to {target_max_v}")
+                                if target_min_v <= played_velocity <= target_max_v:
+                                    score += 1
+                                    current_target['status'] = 'success'
+                                    print("    -> Success (evaluated immediately, waiting for timeout).")
+                                else:
+                                    failure_count += 1
+                                    current_target['status'] = 'failure'
+                                    print("    -> Failure (evaluated immediately, waiting for timeout).")
                                 break
 
                     if attempt_active and time.monotonic() >= deadline:
@@ -419,20 +424,8 @@ def main():
                             #     f"Note #{current_note_index + 1}: Missed (Timeout)", True, (200, 0, 0)
                             # )
                             print(f" -> Note #{current_note_index + 1} missed in time.")
-                        elif target_min_v <= played_velocity <= target_max_v:
-                            score += 1
-                            current_target['status'] = 'success'
-                            # attempt_result_surface = my_hit_font.render(
-                            #     f"Note #{current_note_index + 1}: Success! ({played_velocity})", True, (0, 140, 0)
-                            # )
-                            print(f" -> Note #{current_note_index + 1}: Success at timeout ({played_velocity}).")
                         else:
-                            failure_count += 1
-                            current_target['status'] = 'failure'
-                            # attempt_result_surface = my_hit_font.render(
-                            #     f"Note #{current_note_index + 1}: Failure ({played_velocity})", True, (200, 0, 0)
-                            # )
-                            print(f" -> Note #{current_note_index + 1}: Failure at timeout ({played_velocity}).")
+                            print(f" -> Note #{current_note_index + 1}: Moving to next note.")
 
                         pygame.event.post(pygame.event.Event(reload_mosquito_event))
                         current_note_index += 1
