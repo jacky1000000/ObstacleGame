@@ -226,10 +226,11 @@ def main():
             card_width = 70
             card_height = 52
             card_gap = 6
+            cards_y = 112
             total_cards_width = (number_of_notes * card_width) + ((number_of_notes - 1) * card_gap)
             cards_start_x = (WINDOW_WIDTH - total_cards_width) // 2
             card_rects = [
-                pygame.Rect(cards_start_x + i * (card_width + card_gap), 96, card_width, card_height)
+                pygame.Rect(cards_start_x + i * (card_width + card_gap), cards_y, card_width, card_height)
                 for i in range(number_of_notes)
             ]
             selected_note_index = None
@@ -245,7 +246,7 @@ def main():
                 + ((total_timeout_seconds - 1) * timeline_box_gap)
             )
             timeline_start_x = (WINDOW_WIDTH - timeline_width) // 2
-            timeline_y = 72
+            timeline_y = 92
 
             minimum_velocity = 27
             maximum_velocity = 127
