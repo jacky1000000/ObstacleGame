@@ -62,20 +62,15 @@ def generate_note_timeouts(note_count, total_seconds, min_note_seconds=1, rng=No
             allocations[i % note_count] += 1
     else:
         expected_extras = [extra * weight / weight_sum for weight in weights]
-        print("Expected extras:", expected_extras)
         allocations = [int(value) for value in expected_extras]
-        print("Initial allocations:", allocations)
         remainder_count = extra - sum(allocations)
-        print("Remainder count:", remainder_count)
         remainder_order = sorted(
             range(note_count),
             key=lambda idx: expected_extras[idx] - allocations[idx],
             reverse=True,
         )
-        print("Remainder order:", remainder_order)
         for i in range(remainder_count):
             allocations[remainder_order[i]] += 1
-        print("Final allocations after remainder distribution:", allocations)
 
     note_timeouts = [min_note_seconds + value for value in allocations]
     if extra > 0 and note_count > 1 and len(set(note_timeouts)) == 1:
@@ -88,6 +83,18 @@ def generate_note_timeouts(note_count, total_seconds, min_note_seconds=1, rng=No
             note_timeouts[donor_index] -= 1
             note_timeouts[receiver_index] += 1
     return note_timeouts
+
+
+def get_note_start_seconds(note_timeouts, total_seconds):
+    """Return second indices (0-based) where notes start during preview."""
+    starts = []
+    elapsed = 0
+    for timeout in note_timeouts:
+        if elapsed >= total_seconds:
+            break
+        starts.append(elapsed)
+        elapsed += timeout
+    return starts
 
 
 def advance_preview(now, next_preview_time, preview_index, note_sounds, note_timeouts, number_of_notes):
@@ -201,6 +208,9 @@ def main():
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
             total_timeout_seconds = 30
             note_timeouts = generate_note_timeouts(number_of_notes, total_timeout_seconds, min_note_seconds=1)
+            note_start_seconds = set(get_note_start_seconds(note_timeouts, total_timeout_seconds))
+            print(f"Note start seconds: {note_start_seconds}")
+            
 
             minimum_velocity = 27
             maximum_velocity = 127
@@ -246,6 +256,7 @@ def main():
             is_previewing = True
             preview_index = -1
             next_preview_time = time.monotonic()
+            preview_start_time = next_preview_time
 
             current_note_index = 0
             score = 0
@@ -450,6 +461,28 @@ def main():
                     preview_surface = axis_font.render('Listening to 10 notes... (Press Space to skip)', True, (70, 70, 70))
                     preview_rect = preview_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 8))
                     window_surface.blit(preview_surface, preview_rect)
+                    elapsed_preview_second = max(0, min(total_timeout_seconds - 1, int(now - preview_start_time)))
+                    box_width = 20
+                    box_height = 12
+                    box_gap = 3
+                    timeline_width = (total_timeout_seconds * box_width) + ((total_timeout_seconds - 1) * box_gap)
+                    start_x = (WINDOW_WIDTH - timeline_width) // 2
+                    timeline_y = 72
+                    for second_index in range(total_timeout_seconds):
+                        box_rect = pygame.Rect(
+                            start_x + second_index * (box_width + box_gap),
+                            timeline_y,
+                            box_width,
+                            box_height,
+                        )
+                        if second_index in note_start_seconds:
+                            fill_color = (0, 150, 230)
+                        else:
+                            fill_color = (220, 220, 220)
+                        pygame.draw.rect(window_surface, fill_color, box_rect, border_radius=2)
+                        border_color = (255, 140, 0) if second_index == elapsed_preview_second else (80, 80, 80)
+                        border_width = 2 if second_index == elapsed_preview_second else 1
+                        pygame.draw.rect(window_surface, border_color, box_rect, border_width, border_radius=2)
 
                 remaining_hearts = max(0, max_failures_for_hearts - failure_count)
                 heart_size = 18
