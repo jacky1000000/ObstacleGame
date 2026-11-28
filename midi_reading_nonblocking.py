@@ -475,7 +475,7 @@ def main():
 
                     # Note label: #1, #2...
                     num_text = axis_font.render(f"#{i + 1}", True, (0, 0, 0))
-                    num_rect = num_text.get_rect(center=(card_rect.centerx, card_rect.top + 10))
+                    num_rect = num_text.get_rect(center=card_rect.center)
                     window_surface.blit(num_text, num_rect)
 
                     # # Target value
