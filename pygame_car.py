@@ -1,6 +1,8 @@
 import pygame
 import random
 import sys
+import array
+import math
 
 
 def launch_midi_game():
@@ -24,6 +26,23 @@ YELLOW = (255, 255, 0)
 FPS = 60
 
 
+def create_boom_sound(duration_ms=220, volume=0.6, sample_rate=44100, channels=2):
+    """Synthesize a short boom-like PCM sound for obstacle collision."""
+    num_samples = int(sample_rate * (duration_ms / 1000.0))
+    buf = array.array('h')
+    for i in range(num_samples):
+        t = i / sample_rate
+        decay = math.exp(-5.5 * i / max(1, num_samples - 1))
+        low_tone = math.sin(2.0 * math.pi * 60.0 * t)
+        punch = math.sin(2.0 * math.pi * 120.0 * t)
+        noise = random.uniform(-1.0, 1.0) * 0.5
+        sample = int(volume * decay * 26000.0 * (0.55 * low_tone + 0.25 * punch + 0.2 * noise))
+        sample = max(-32767, min(32767, sample))
+        for _ in range(channels):
+            buf.append(sample)
+    return pygame.mixer.Sound(buffer=buf)
+
+
 def run_car_game(score, obstacle_speed, player_speed):
     """執行車遊戲；回傳 (是否撞車, 分數, 障礙物速度, 玩家速度)，供下一輪延續。"""
     # 初始化 Pygame（MIDI 遊戲結束時會 pygame.quit()，每次需重新初始化）
@@ -32,6 +51,15 @@ def run_car_game(score, obstacle_speed, player_speed):
     pygame.display.set_caption("公路躲避障礙物遊戲")
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("arial", 30)
+    boom_sound = None
+    if not pygame.mixer.get_init():
+        try:
+            pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
+        except pygame.error as error:
+            print(f"Unable to initialize mixer for collision sound: {error}")
+    mixer_info = pygame.mixer.get_init()
+    if mixer_info:
+        boom_sound = create_boom_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
 
     # 主角車輛設定（速度延續上一輪）
     player_width = 40
@@ -101,6 +129,9 @@ def run_car_game(score, obstacle_speed, player_speed):
             obstacle_rect = pygame.Rect(obstacle_x, obstacle_y, obstacle_width, obstacle_height)
 
             if player_rect.colliderect(obstacle_rect):
+                if boom_sound is not None:
+                    boom_sound.play()
+                    pygame.time.delay(180)
                 game_over = True
                 start_midi_game_on_exit = True
                 running = False
