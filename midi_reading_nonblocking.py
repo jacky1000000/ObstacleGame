@@ -97,6 +97,35 @@ def get_note_start_seconds(note_timeouts, total_seconds):
     return starts
 
 
+def draw_timeout_timeline(
+    surface,
+    total_seconds,
+    note_start_seconds,
+    current_second,
+    timeline_x,
+    timeline_y,
+    box_width=20,
+    box_height=12,
+    box_gap=3,
+):
+    """Draw second-by-second timeline boxes and highlight current second."""
+    for second_index in range(total_seconds):
+        box_rect = pygame.Rect(
+            timeline_x + second_index * (box_width + box_gap),
+            timeline_y,
+            box_width,
+            box_height,
+        )
+        if second_index in note_start_seconds:
+            fill_color = (0, 150, 230)
+        else:
+            fill_color = (220, 220, 220)
+        pygame.draw.rect(surface, fill_color, box_rect, border_radius=2)
+        border_color = (255, 140, 0) if second_index == current_second else (80, 80, 80)
+        border_width = 2 if second_index == current_second else 1
+        pygame.draw.rect(surface, border_color, box_rect, border_width, border_radius=2)
+
+
 def advance_preview(now, next_preview_time, preview_index, note_sounds, note_timeouts, number_of_notes):
     """Advance preview playback and schedule the next note using per-note timeouts."""
     # print('--------------------------------------------------')
@@ -209,8 +238,14 @@ def main():
             total_timeout_seconds = 30
             note_timeouts = generate_note_timeouts(number_of_notes, total_timeout_seconds, min_note_seconds=1)
             note_start_seconds = set(get_note_start_seconds(note_timeouts, total_timeout_seconds))
-            print(f"Note start seconds: {note_start_seconds}")
-            
+            timeline_box_width = 20
+            timeline_box_gap = 3
+            timeline_width = (
+                (total_timeout_seconds * timeline_box_width)
+                + ((total_timeout_seconds - 1) * timeline_box_gap)
+            )
+            timeline_start_x = (WINDOW_WIDTH - timeline_width) // 2
+            timeline_y = 72
 
             minimum_velocity = 27
             maximum_velocity = 127
@@ -266,6 +301,7 @@ def main():
             window_closed = False
 
             attempt_active = False
+            attempt_start_time = 0.0
             deadline = 0.0
             received_note_on = None
 
@@ -304,7 +340,9 @@ def main():
                             attempt_active = True
                             current_note_index = 0
                             required_notes[0]['status'] = 'active'
-                            deadline = time.monotonic() + note_timeouts[current_note_index]
+                            now = time.monotonic()
+                            attempt_start_time = now
+                            deadline = now + note_timeouts[current_note_index]
                     elif event.type == reload_mosquito_event and not game_over:
                         mosquito.kill()
                         random_x, random_y = get_random_position(WINDOW_WIDTH, WINDOW_HEIGHT, IMAGEWIDTH, IMAGEHEIGHT)
@@ -333,6 +371,7 @@ def main():
                         attempt_active = True
                         current_note_index = 0
                         required_notes[0]['status'] = 'active'
+                        attempt_start_time = now
                         deadline = now + note_timeouts[current_note_index]
                         print(
                             f"Preview complete! Play 10 notes within {total_timeout_seconds:.0f} seconds "
@@ -462,27 +501,31 @@ def main():
                     preview_rect = preview_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 8))
                     window_surface.blit(preview_surface, preview_rect)
                     elapsed_preview_second = max(0, min(total_timeout_seconds - 1, int(now - preview_start_time)))
-                    box_width = 20
-                    box_height = 12
-                    box_gap = 3
-                    timeline_width = (total_timeout_seconds * box_width) + ((total_timeout_seconds - 1) * box_gap)
-                    start_x = (WINDOW_WIDTH - timeline_width) // 2
-                    timeline_y = 72
-                    for second_index in range(total_timeout_seconds):
-                        box_rect = pygame.Rect(
-                            start_x + second_index * (box_width + box_gap),
-                            timeline_y,
-                            box_width,
-                            box_height,
-                        )
-                        if second_index in note_start_seconds:
-                            fill_color = (0, 150, 230)
-                        else:
-                            fill_color = (220, 220, 220)
-                        pygame.draw.rect(window_surface, fill_color, box_rect, border_radius=2)
-                        border_color = (255, 140, 0) if second_index == elapsed_preview_second else (80, 80, 80)
-                        border_width = 2 if second_index == elapsed_preview_second else 1
-                        pygame.draw.rect(window_surface, border_color, box_rect, border_width, border_radius=2)
+                    draw_timeout_timeline(
+                        window_surface,
+                        total_timeout_seconds,
+                        note_start_seconds,
+                        elapsed_preview_second,
+                        timeline_start_x,
+                        timeline_y,
+                        box_width=timeline_box_width,
+                        box_gap=timeline_box_gap,
+                    )
+                if attempt_active and not is_previewing:
+                    elapsed_game_second = max(
+                        0,
+                        min(total_timeout_seconds - 1, int(time.monotonic() - attempt_start_time)),
+                    )
+                    draw_timeout_timeline(
+                        window_surface,
+                        total_timeout_seconds,
+                        note_start_seconds,
+                        elapsed_game_second,
+                        timeline_start_x,
+                        timeline_y,
+                        box_width=timeline_box_width,
+                        box_gap=timeline_box_gap,
+                    )
 
                 remaining_hearts = max(0, max_failures_for_hearts - failure_count)
                 heart_size = 18
