@@ -104,7 +104,7 @@ def main():
             my_font = pygame.font.SysFont(None, 30)
             axis_font = pygame.font.SysFont(None, 20)
             my_hit_font = pygame.font.SysFont(None, 40)
-            attempt_result_surface = None
+            # attempt_result_surface = None
             main_clock = pygame.time.Clock()
 
             number_of_notes = 10
@@ -265,16 +265,16 @@ def main():
                             if target_min_v <= played_velocity <= target_max_v:
                                 score += 1
                                 current_target['status'] = 'success'
-                                attempt_result_surface = my_hit_font.render(
-                                    f"Note #{current_note_index + 1}: Success! ({played_velocity})", True, (0, 140, 0)
-                                )
+                                # attempt_result_surface = my_hit_font.render(
+                                #     f"Note #{current_note_index + 1}: Success! ({played_velocity})", True, (0, 140, 0)
+                                # )
                                 print("    -> Success!")
                             else:
                                 failure_count += 1
                                 current_target['status'] = 'failure'
-                                attempt_result_surface = my_hit_font.render(
-                                    f"Note #{current_note_index + 1}: Failure ({played_velocity})", True, (200, 0, 0)
-                                )
+                                # attempt_result_surface = my_hit_font.render(
+                                #     f"Note #{current_note_index + 1}: Failure ({played_velocity})", True, (200, 0, 0)
+                                # )
                                 print("    -> Failure (velocity out of range).")
 
                             # Relocate mosquito on hit
@@ -295,9 +295,9 @@ def main():
                         if time.monotonic() >= deadline:
                             failure_count += 1
                             current_target['status'] = 'missed'
-                            attempt_result_surface = my_hit_font.render(
-                                f"Note #{current_note_index + 1}: Missed (Timeout)", True, (200, 0, 0)
-                            )
+                            # attempt_result_surface = my_hit_font.render(
+                            #     f"Note #{current_note_index + 1}: Missed (Timeout)", True, (200, 0, 0)
+                            # )
                             print(f" -> Note #{current_note_index + 1} missed in time.")
 
                             pygame.event.post(pygame.event.Event(reload_mosquito_event))
@@ -478,20 +478,20 @@ def main():
                     num_rect = num_text.get_rect(center=(card_rect.centerx, card_rect.top + 10))
                     window_surface.blit(num_text, num_rect)
 
-                    # Target value
-                    target_val = note_info['target']
-                    target_str = f"{target_val:g}" if isinstance(target_val, (int, float)) else str(target_val)
-                    target_text = axis_font.render(target_str, True, (40, 40, 40))
-                    target_rect = target_text.get_rect(center=(card_rect.centerx, card_rect.top + 25))
-                    window_surface.blit(target_text, target_rect)
+                    # # Target value
+                    # target_val = note_info['target']
+                    # target_str = f"{target_val:g}" if isinstance(target_val, (int, float)) else str(target_val)
+                    # target_text = axis_font.render(target_str, True, (40, 40, 40))
+                    # target_rect = target_text.get_rect(center=(card_rect.centerx, card_rect.top + 25))
+                    # window_surface.blit(target_text, target_rect)
 
                     # Status / Result
                     if is_current_preview:
                         res_text = axis_font.render("SOUND", True, (0, 102, 204))
                     elif status == 'success':
-                        res_text = axis_font.render(f"OK ({note_info['played_velocity']})", True, (0, 140, 0))
+                        res_text = axis_font.render(f"OK", True, (0, 140, 0))
                     elif status == 'failure':
-                        res_text = axis_font.render(f"X ({note_info['played_velocity']})", True, (200, 0, 0))
+                        res_text = axis_font.render(f"X", True, (200, 0, 0))
                     elif status == 'missed':
                         res_text = axis_font.render("Miss", True, (200, 0, 0))
                     elif status == 'active' and not is_previewing:
@@ -508,8 +508,8 @@ def main():
                     )
                     window_surface.blit(selection_surface, (10, WINDOW_HEIGHT - 20))
 
-                if attempt_result_surface:
-                    window_surface.blit(attempt_result_surface, (10, 158))
+                # if attempt_result_surface:
+                #     window_surface.blit(attempt_result_surface, (10, 158))
 
                 if game_over:
                     end_text = 'You lose. The game ended.' if lose else 'You win! Press any key or close window to continue car game.'
