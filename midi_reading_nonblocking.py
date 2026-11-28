@@ -385,72 +385,64 @@ def main():
                     target_min_v = current_target['min_v']
                     target_max_v = current_target['max_v']
 
-                    note_handled = False
-                    while True:
-                        message = inport.receive(block=False)
-                        if message is None:
-                            break
+                    if current_target['played_velocity'] is None:
+                        while True:
+                            message = inport.receive(block=False)
+                            if message is None:
+                                break
 
-                        is_note_on = message.type == 'note_on' and message.velocity > 0
-                        if is_note_on:
-                            played_velocity = message.velocity
-                            received_note_on = message
-                            current_target['played_velocity'] = played_velocity
+                            is_note_on = message.type == 'note_on' and message.velocity > 0
+                            if is_note_on:
+                                played_velocity = message.velocity
+                                received_note_on = message
+                                current_target['played_velocity'] = played_velocity
 
-                            # Play feedback sound based on velocity hit by player
-                            hit_vol = max(0.15, min(1.0, played_velocity / 127.0))
-                            hit_sound = create_note_sound(freq, duration_ms=280, volume=hit_vol, sample_rate=sample_rate, channels=channels)
-                            if hit_sound:
-                                hit_sound.play()
+                                # Play feedback sound based on velocity hit by player
+                                hit_vol = max(0.15, min(1.0, played_velocity / 127.0))
+                                hit_sound = create_note_sound(freq, duration_ms=280, volume=hit_vol, sample_rate=sample_rate, channels=channels)
+                                if hit_sound:
+                                    hit_sound.play()
 
-                            print(f" -> Note #{current_note_index + 1}/{number_of_notes} received: {message}")
-                            print(f"    Velocity: {played_velocity}, Target: {target_min_v} to {target_max_v}")
+                                print(f" -> Note #{current_note_index + 1}/{number_of_notes} received: {message}")
+                                print(
+                                    f"    Velocity: {played_velocity}, Target: {target_min_v} to {target_max_v} "
+                                    f"(recorded, waiting for timeout)"
+                                )
+                                break
 
-                            if target_min_v <= played_velocity <= target_max_v:
-                                score += 1
-                                current_target['status'] = 'success'
-                                # attempt_result_surface = my_hit_font.render(
-                                #     f"Note #{current_note_index + 1}: Success! ({played_velocity})", True, (0, 140, 0)
-                                # )
-                                print("    -> Success!")
-                            else:
-                                failure_count += 1
-                                current_target['status'] = 'failure'
-                                # attempt_result_surface = my_hit_font.render(
-                                #     f"Note #{current_note_index + 1}: Failure ({played_velocity})", True, (200, 0, 0)
-                                # )
-                                print("    -> Failure (velocity out of range).")
-
-                            # Relocate mosquito on hit
-                            pygame.event.post(pygame.event.Event(reload_mosquito_event))
-
-                            # Advance to next note
-                            current_note_index += 1
-                            if current_note_index < number_of_notes:
-                                required_notes[current_note_index]['status'] = 'active'
-                                deadline = time.monotonic() + note_timeouts[current_note_index]
-                            else:
-                                attempt_active = False
-
-                            note_handled = True
-                            break
-
-                    if not note_handled and attempt_active:
-                        if time.monotonic() >= deadline:
+                    if attempt_active and time.monotonic() >= deadline:
+                        played_velocity = current_target['played_velocity']
+                        if played_velocity is None:
                             failure_count += 1
                             current_target['status'] = 'missed'
                             # attempt_result_surface = my_hit_font.render(
                             #     f"Note #{current_note_index + 1}: Missed (Timeout)", True, (200, 0, 0)
                             # )
                             print(f" -> Note #{current_note_index + 1} missed in time.")
+                        elif target_min_v <= played_velocity <= target_max_v:
+                            score += 1
+                            current_target['status'] = 'success'
+                            # attempt_result_surface = my_hit_font.render(
+                            #     f"Note #{current_note_index + 1}: Success! ({played_velocity})", True, (0, 140, 0)
+                            # )
+                            print(f" -> Note #{current_note_index + 1}: Success at timeout ({played_velocity}).")
+                        else:
+                            failure_count += 1
+                            current_target['status'] = 'failure'
+                            # attempt_result_surface = my_hit_font.render(
+                            #     f"Note #{current_note_index + 1}: Failure ({played_velocity})", True, (200, 0, 0)
+                            # )
+                            print(f" -> Note #{current_note_index + 1}: Failure at timeout ({played_velocity}).")
 
-                            pygame.event.post(pygame.event.Event(reload_mosquito_event))
-                            current_note_index += 1
-                            if current_note_index < number_of_notes:
-                                required_notes[current_note_index]['status'] = 'active'
-                                deadline = time.monotonic() + note_timeouts[current_note_index]
-                            else:
-                                attempt_active = False
+                        pygame.event.post(pygame.event.Event(reload_mosquito_event))
+                        current_note_index += 1
+                        if current_note_index < number_of_notes:
+                            while inport.receive(block=False) is not None:
+                                pass
+                            required_notes[current_note_index]['status'] = 'active'
+                            deadline = time.monotonic() + note_timeouts[current_note_index]
+                        else:
+                            attempt_active = False
 
                 if not game_over:
                     if failure_count / number_of_notes > maximum_fail_rate_allowed:
