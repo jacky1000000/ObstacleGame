@@ -90,6 +90,25 @@ def generate_note_timeouts(note_count, total_seconds, min_note_seconds=1, rng=No
     return note_timeouts
 
 
+def advance_preview(now, next_preview_time, preview_index, note_sounds, note_timeouts, number_of_notes):
+    """Advance preview playback and schedule the next note using per-note timeouts."""
+    # print('--------------------------------------------------')
+    # print('preview_index:', preview_index)
+    # print('note sounds:', note_sounds)
+    # print('note timeouts:', note_timeouts)
+    # print('--------------------------------------------------')
+    if now < next_preview_time:
+        return preview_index, next_preview_time, False
+
+    preview_index += 1
+    if preview_index < number_of_notes:
+        if note_sounds and preview_index < len(note_sounds) and note_sounds[preview_index]:
+            note_sounds[preview_index].play()
+        return preview_index, now + note_timeouts[preview_index], False
+
+    return preview_index, next_preview_time, True
+
+
 def get_random_position(widow_width, window_height, image_width, image_height):
     random_x = random.randint(image_width, widow_width - image_width)
     random_y = random.randint(220, window_height - image_height)
@@ -226,8 +245,7 @@ def main():
 
             is_previewing = True
             preview_index = -1
-            next_preview_time = time.monotonic() + 0.35
-            preview_step_duration = 0.40
+            next_preview_time = time.monotonic()
 
             current_note_index = 0
             score = 0
@@ -283,26 +301,32 @@ def main():
 
                 # Sound effect demonstration for the 10 notes before hitting note 1
                 if is_previewing:
-                    if time.monotonic() >= next_preview_time:
-                        preview_index += 1
-                        if preview_index < number_of_notes:
-                            if note_sounds and preview_index < len(note_sounds) and note_sounds[preview_index]:
-                                note_sounds[preview_index].play()
-                            next_preview_time = time.monotonic() + preview_step_duration
-                        else:
-                            # Finished previewing all 10 notes
-                            is_previewing = False
-                            preview_index = -1
-                            while inport.receive(block=False) is not None:
-                                pass
-                            attempt_active = True
-                            current_note_index = 0
-                            required_notes[0]['status'] = 'active'
-                            deadline = time.monotonic() + note_timeouts[current_note_index]
-                            print(
-                                f"Preview complete! Play 10 notes within {total_timeout_seconds:.0f} seconds "
-                                f"with uneven timing."
-                            )
+                    now = time.monotonic()
+                    preview_index, next_preview_time, preview_complete = advance_preview(
+                        now,
+                        next_preview_time,
+                        preview_index,
+                        note_sounds,
+                        note_timeouts,
+                        number_of_notes,
+                    )
+                    # print("Previewing note:", preview_index + 1)
+                    # print("Next preview time:", next_preview_time)
+                    # print("Preview complete status:", preview_complete)
+                    if preview_complete:
+                        # Finished previewing all 10 notes
+                        is_previewing = False
+                        preview_index = -1
+                        while inport.receive(block=False) is not None:
+                            pass
+                        attempt_active = True
+                        current_note_index = 0
+                        required_notes[0]['status'] = 'active'
+                        deadline = now + note_timeouts[current_note_index]
+                        print(
+                            f"Preview complete! Play 10 notes within {total_timeout_seconds:.0f} seconds "
+                            f"with uneven timing."
+                        )
 
                 # Non-blocking MIDI polling integrated into the frame loop.
                 if attempt_active and not game_over and current_note_index < number_of_notes:
