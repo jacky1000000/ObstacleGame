@@ -104,6 +104,7 @@ def main():
             my_font = pygame.font.SysFont(None, 30)
             axis_font = pygame.font.SysFont(None, 20)
             my_hit_font = pygame.font.SysFont(None, 40)
+            end_font = pygame.font.SysFont(None, 18)
             # attempt_result_surface = None
             main_clock = pygame.time.Clock()
 
@@ -192,7 +193,7 @@ def main():
                         running = False
                         if not (game_over and not lose):
                             window_closed = True
-                    elif event.type == MOUSEBUTTONDOWN and event.button == 1:
+                    elif event.type == MOUSEBUTTONDOWN and event.button == 1 and game_over:
                         selected_note_index = next(
                             (i for i, rect in enumerate(card_rects) if rect.collidepoint(event.pos)),
                             None,
@@ -501,19 +502,19 @@ def main():
                     res_rect = res_text.get_rect(center=(card_rect.centerx, card_rect.top + 40))
                     window_surface.blit(res_text, res_rect)
 
-                if selected_note_index is not None:
-                    selection_surface = axis_font.render(
-                        f"Viewing note #{selected_note_index + 1} - click outside the cards to follow the current note",
-                        True, (100, 0, 130),
-                    )
-                    window_surface.blit(selection_surface, (10, WINDOW_HEIGHT - 20))
+                # if selected_note_index is not None:
+                    # selection_surface = axis_font.render(
+                    #     f"Viewing note #{selected_note_index + 1} - click outside the cards to follow the current note",
+                    #     True, (100, 0, 130),
+                    # )
+                    # window_surface.blit(selection_surface, (10, WINDOW_HEIGHT - 20))
 
                 # if attempt_result_surface:
                 #     window_surface.blit(attempt_result_surface, (10, 158))
 
                 if game_over:
-                    end_text = 'You lose. The game ended.' if lose else 'You win! Press any key or close window to continue car game.'
-                    end_surface = my_hit_font.render(end_text, True, (0, 0, 0) if lose else (0, 120, 0))
+                    end_text = 'You lose. The game ended. Please view the details of each note by clicking the note boxes above.' if lose else 'You win! Press any key or close window to continue car game. Please view the details of each note by clicking the note boxes above.'
+                    end_surface = end_font.render(end_text, True, (0, 0, 0) if lose else (0, 120, 0))
                     window_surface.blit(end_surface, (10, 185))
 
                 pygame.display.update()
