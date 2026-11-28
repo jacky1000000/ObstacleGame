@@ -108,6 +108,16 @@ def main():
             main_clock = pygame.time.Clock()
 
             number_of_notes = 10
+            card_width = 70
+            card_height = 52
+            card_gap = 6
+            total_cards_width = (number_of_notes * card_width) + ((number_of_notes - 1) * card_gap)
+            cards_start_x = (WINDOW_WIDTH - total_cards_width) // 2
+            card_rects = [
+                pygame.Rect(cards_start_x + i * (card_width + card_gap), 96, card_width, card_height)
+                for i in range(number_of_notes)
+            ]
+            selected_note_index = None
             maximum_fail_rate_allowed = 0.9
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
             timeout_seconds = 3
@@ -182,6 +192,11 @@ def main():
                         running = False
                         if not (game_over and not lose):
                             window_closed = True
+                    elif event.type == MOUSEBUTTONDOWN and event.button == 1:
+                        selected_note_index = next(
+                            (i for i, rect in enumerate(card_rects) if rect.collidepoint(event.pos)),
+                            None,
+                        )
                     elif event.type == pygame.KEYDOWN:
                         if game_over:
                             running = False
@@ -363,7 +378,10 @@ def main():
                 velocity_bar.centerx = WINDOW_WIDTH // 2
                 pygame.draw.rect(window_surface, (220, 220, 220), velocity_bar)
                 velocity_span = maximum_velocity - minimum_velocity
-                if is_previewing and 0 <= preview_index < number_of_notes:
+                if selected_note_index is not None:
+                    active_min_v = required_notes[selected_note_index]['min_v']
+                    active_max_v = required_notes[selected_note_index]['max_v']
+                elif is_previewing and 0 <= preview_index < number_of_notes:
                     active_min_v = required_notes[preview_index]['min_v']
                     active_max_v = required_notes[preview_index]['max_v']
                 elif current_note_index < number_of_notes:
@@ -401,10 +419,14 @@ def main():
                     tick_label_rect = tick_label.get_rect(midtop=(tick_x, velocity_bar.bottom + 4))
                     window_surface.blit(tick_label, tick_label_rect)
 
-                if received_note_on is not None:
+                if selected_note_index is not None:
+                    played_velocity = required_notes[selected_note_index]['played_velocity']
+                else:
+                    played_velocity = received_note_on.velocity if received_note_on is not None else None
+                if played_velocity is not None:
                     displayed_velocity = min(
                         maximum_velocity,
-                        max(minimum_velocity, received_note_on.velocity),
+                        max(minimum_velocity, played_velocity),
                     )
                     received_velocity_x = velocity_bar.left + round(
                         ((displayed_velocity - minimum_velocity) / velocity_span) * (velocity_bar.width - 1)
@@ -420,20 +442,8 @@ def main():
                     )
 
                 # Render all required notes on screen
-                card_width = 70
-                card_height = 52
-                card_gap = 6
-                total_cards_width = (number_of_notes * card_width) + ((number_of_notes - 1) * card_gap)
-                cards_start_x = (WINDOW_WIDTH - total_cards_width) // 2
-                cards_y = 96
-
                 for i, note_info in enumerate(required_notes):
-                    card_rect = pygame.Rect(
-                        cards_start_x + i * (card_width + card_gap),
-                        cards_y,
-                        card_width,
-                        card_height,
-                    )
+                    card_rect = card_rects[i]
                     status = note_info['status']
                     is_current_preview = (is_previewing and i == preview_index)
 
@@ -460,6 +470,8 @@ def main():
 
                     pygame.draw.rect(window_surface, bg_color, card_rect, border_radius=4)
                     pygame.draw.rect(window_surface, border_color, card_rect, border_width, border_radius=4)
+                    if i == selected_note_index:
+                        pygame.draw.rect(window_surface, (130, 0, 170), card_rect.inflate(4, 4), 2, border_radius=5)
 
                     # Note label: #1, #2...
                     num_text = axis_font.render(f"#{i + 1}", True, (0, 0, 0))
@@ -488,6 +500,13 @@ def main():
                         res_text = axis_font.render("-", True, (140, 140, 140))
                     res_rect = res_text.get_rect(center=(card_rect.centerx, card_rect.top + 40))
                     window_surface.blit(res_text, res_rect)
+
+                if selected_note_index is not None:
+                    selection_surface = axis_font.render(
+                        f"Viewing note #{selected_note_index + 1} - click outside the cards to follow the current note",
+                        True, (100, 0, 130),
+                    )
+                    window_surface.blit(selection_surface, (10, WINDOW_HEIGHT - 20))
 
                 if attempt_result_surface:
                     window_surface.blit(attempt_result_surface, (10, 158))
