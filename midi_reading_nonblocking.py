@@ -31,6 +31,65 @@ def create_note_sound(frequency, duration_ms, volume, sample_rate=44100, channel
             buf.append(val)
     return pygame.mixer.Sound(buffer=buf)
 
+
+def generate_note_timeouts(note_count, total_seconds, min_note_seconds=1, rng=None):
+    """Generate uneven integer per-note timeouts whose total equals total_seconds."""
+    if not isinstance(note_count, int) or isinstance(note_count, bool):
+        raise ValueError("note_count must be an integer")
+    if note_count <= 0:
+        raise ValueError("note_count must be positive")
+    if int(total_seconds) != total_seconds:
+        raise ValueError("total_seconds must be an integer")
+    if int(min_note_seconds) != min_note_seconds:
+        raise ValueError("min_note_seconds must be an integer")
+    total_seconds = int(total_seconds)
+    min_note_seconds = int(min_note_seconds)
+    if total_seconds <= 0:
+        raise ValueError("total_seconds must be positive")
+    if min_note_seconds <= 0:
+        raise ValueError("min_note_seconds must be positive")
+    min_total = note_count * min_note_seconds
+    if min_total > total_seconds:
+        raise ValueError("total_seconds is too small for the minimum per-note duration")
+
+    rng = rng or random
+    extra = total_seconds - min_total
+    weights = [rng.random() for _ in range(note_count)]
+    weight_sum = sum(weights)
+    if weight_sum == 0:
+        allocations = [0] * note_count
+        for i in range(extra):
+            allocations[i % note_count] += 1
+    else:
+        expected_extras = [extra * weight / weight_sum for weight in weights]
+        print("Expected extras:", expected_extras)
+        allocations = [int(value) for value in expected_extras]
+        print("Initial allocations:", allocations)
+        remainder_count = extra - sum(allocations)
+        print("Remainder count:", remainder_count)
+        remainder_order = sorted(
+            range(note_count),
+            key=lambda idx: expected_extras[idx] - allocations[idx],
+            reverse=True,
+        )
+        print("Remainder order:", remainder_order)
+        for i in range(remainder_count):
+            allocations[remainder_order[i]] += 1
+        print("Final allocations after remainder distribution:", allocations)
+
+    note_timeouts = [min_note_seconds + value for value in allocations]
+    if extra > 0 and note_count > 1 and len(set(note_timeouts)) == 1:
+        donor_index = next(
+            (i for i, timeout in enumerate(note_timeouts) if timeout > min_note_seconds),
+            None,
+        )
+        if donor_index is not None:
+            receiver_index = 0 if donor_index != 0 else 1
+            note_timeouts[donor_index] -= 1
+            note_timeouts[receiver_index] += 1
+    return note_timeouts
+
+
 def get_random_position(widow_width, window_height, image_width, image_height):
     random_x = random.randint(image_width, widow_width - image_width)
     random_y = random.randint(220, window_height - image_height)
@@ -121,7 +180,8 @@ def main():
             selected_note_index = None
             maximum_fail_rate_allowed = 0.9
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
-            timeout_seconds = 3
+            total_timeout_seconds = 30
+            note_timeouts = generate_note_timeouts(number_of_notes, total_timeout_seconds, min_note_seconds=1)
 
             minimum_velocity = 27
             maximum_velocity = 127
@@ -182,7 +242,12 @@ def main():
 
             print(f"Generated all {number_of_notes} required notes for this game:")
             for note_info in required_notes:
-                print(f"  Note #{note_info['index']}: Target {note_info['target']}, Velocity range {note_info['min_v']} - {note_info['max_v']}")
+                note_index = note_info['index'] - 1
+                print(
+                    f"  Note #{note_info['index']}: Target {note_info['target']}, "
+                    f"Velocity range {note_info['min_v']} - {note_info['max_v']}, "
+                    f"Time {note_timeouts[note_index]}s"
+                )
             print("Previewing sound effects for the 10 notes before hitting note #1...")
 
             running = True
@@ -210,7 +275,7 @@ def main():
                             attempt_active = True
                             current_note_index = 0
                             required_notes[0]['status'] = 'active'
-                            deadline = time.monotonic() + timeout_seconds
+                            deadline = time.monotonic() + note_timeouts[current_note_index]
                     elif event.type == reload_mosquito_event and not game_over:
                         mosquito.kill()
                         random_x, random_y = get_random_position(WINDOW_WIDTH, WINDOW_HEIGHT, IMAGEWIDTH, IMAGEHEIGHT)
@@ -233,8 +298,11 @@ def main():
                             attempt_active = True
                             current_note_index = 0
                             required_notes[0]['status'] = 'active'
-                            deadline = time.monotonic() + timeout_seconds
-                            print(f"Preview complete! Play note #1 within {timeout_seconds} seconds...")
+                            deadline = time.monotonic() + note_timeouts[current_note_index]
+                            print(
+                                f"Preview complete! Play 10 notes within {total_timeout_seconds:.0f} seconds "
+                                f"with uneven timing."
+                            )
 
                 # Non-blocking MIDI polling integrated into the frame loop.
                 if attempt_active and not game_over and current_note_index < number_of_notes:
@@ -285,7 +353,7 @@ def main():
                             current_note_index += 1
                             if current_note_index < number_of_notes:
                                 required_notes[current_note_index]['status'] = 'active'
-                                deadline = time.monotonic() + timeout_seconds
+                                deadline = time.monotonic() + note_timeouts[current_note_index]
                             else:
                                 attempt_active = False
 
@@ -305,7 +373,7 @@ def main():
                             current_note_index += 1
                             if current_note_index < number_of_notes:
                                 required_notes[current_note_index]['status'] = 'active'
-                                deadline = time.monotonic() + timeout_seconds
+                                deadline = time.monotonic() + note_timeouts[current_note_index]
                             else:
                                 attempt_active = False
 
