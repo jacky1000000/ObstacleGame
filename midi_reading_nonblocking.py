@@ -424,7 +424,7 @@ def main():
                     played_velocity = required_notes[selected_note_index]['played_velocity']
                 else:
                     played_velocity = received_note_on.velocity if received_note_on is not None else None
-                if played_velocity is not None:
+                if game_over and played_velocity is not None and selected_note_index is not None:
                     displayed_velocity = min(
                         maximum_velocity,
                         max(minimum_velocity, played_velocity),
@@ -502,12 +502,12 @@ def main():
                     res_rect = res_text.get_rect(center=(card_rect.centerx, card_rect.top + 40))
                     window_surface.blit(res_text, res_rect)
 
-                # if selected_note_index is not None:
-                    # selection_surface = axis_font.render(
-                    #     f"Viewing note #{selected_note_index + 1} - click outside the cards to follow the current note",
-                    #     True, (100, 0, 130),
-                    # )
-                    # window_surface.blit(selection_surface, (10, WINDOW_HEIGHT - 20))
+                if selected_note_index is not None:
+                    selection_surface = axis_font.render(
+                        f"Viewing note #{selected_note_index + 1}",
+                        True, (100, 0, 130),
+                    )
+                    window_surface.blit(selection_surface, (10, WINDOW_HEIGHT - 20))
 
                 # if attempt_result_surface:
                 #     window_surface.blit(attempt_result_surface, (10, 158))
