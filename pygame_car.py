@@ -43,6 +43,24 @@ def create_boom_sound(duration_ms=220, volume=0.6, sample_rate=44100, channels=2
     return pygame.mixer.Sound(buffer=buf)
 
 
+def create_win_sound(duration_ms=320, volume=0.55, sample_rate=44100, channels=2):
+    """Synthesize a short ascending jingle for winning the car game."""
+    num_samples = int(sample_rate * (duration_ms / 1000.0))
+    buf = array.array('h')
+    for i in range(num_samples):
+        t = i / sample_rate
+        progress = i / max(1, num_samples - 1)
+        frequency = 440.0 + (220.0 * progress)
+        env = math.exp(-3.2 * progress)
+        tone = math.sin(2.0 * math.pi * frequency * t)
+        harmonic = 0.35 * math.sin(2.0 * math.pi * frequency * 2.0 * t)
+        sample = int(volume * env * 24000.0 * (tone + harmonic) / 1.35)
+        sample = max(-32767, min(32767, sample))
+        for _ in range(channels):
+            buf.append(sample)
+    return pygame.mixer.Sound(buffer=buf)
+
+
 def run_car_game(score, obstacle_speed, player_speed):
     """執行車遊戲；回傳 (是否撞車, 分數, 障礙物速度, 玩家速度)，供下一輪延續。"""
     # 初始化 Pygame（MIDI 遊戲結束時會 pygame.quit()，每次需重新初始化）
@@ -52,6 +70,7 @@ def run_car_game(score, obstacle_speed, player_speed):
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("arial", 30)
     boom_sound = None
+    win_sound = None
     if not pygame.mixer.get_init():
         try:
             pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
@@ -60,6 +79,7 @@ def run_car_game(score, obstacle_speed, player_speed):
     mixer_info = pygame.mixer.get_init()
     if mixer_info:
         boom_sound = create_boom_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
+        win_sound = create_win_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
 
     # 主角車輛設定（速度延續上一輪）
     player_width = 40
@@ -120,6 +140,9 @@ def run_car_game(score, obstacle_speed, player_speed):
 
             # 分數達到 20 分時結束遊戲（不啟動 MIDI 遊戲）
             if score >= 10:
+                if win_sound is not None:
+                    win_sound.play()
+                    pygame.time.delay(300)
                 game_over = True
                 running = False
 
