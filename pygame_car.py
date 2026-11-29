@@ -77,6 +77,20 @@ def create_avoid_sound(duration_ms=120, volume=0.35, sample_rate=44100, channels
     return pygame.mixer.Sound(buffer=buf)
 
 
+def create_move_sound(frequency, duration_ms=55, volume=0.12, sample_rate=44100, channels=2):
+    """Synthesize a subtle short tone for left or right car movement."""
+    num_samples = int(sample_rate * (duration_ms / 1000.0))
+    buf = array.array('h')
+    for i in range(num_samples):
+        t = i / sample_rate
+        env = math.exp(-5.0 * i / max(1, num_samples - 1))
+        sample = int(volume * env * 22000.0 * math.sin(2.0 * math.pi * frequency * t))
+        sample = max(-32767, min(32767, sample))
+        for _ in range(channels):
+            buf.append(sample)
+    return pygame.mixer.Sound(buffer=buf)
+
+
 def run_car_game(score, obstacle_speed, player_speed):
     """執行車遊戲；回傳 (是否撞車, 分數, 障礙物速度, 玩家速度)，供下一輪延續。"""
     # 初始化 Pygame（MIDI 遊戲結束時會 pygame.quit()，每次需重新初始化）
@@ -90,6 +104,9 @@ def run_car_game(score, obstacle_speed, player_speed):
     boom_sound = None
     win_sound = None
     avoid_sound = None
+    move_left_sound = None
+    move_right_sound = None
+    last_move_sound_time = 0
     if not pygame.mixer.get_init():
         try:
             pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
@@ -100,6 +117,8 @@ def run_car_game(score, obstacle_speed, player_speed):
         boom_sound = create_boom_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
         win_sound = create_win_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
         avoid_sound = create_avoid_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
+        move_left_sound = create_move_sound(330.0, sample_rate=mixer_info[0], channels=mixer_info[2])
+        move_right_sound = create_move_sound(440.0, sample_rate=mixer_info[0], channels=mixer_info[2])
 
     # 主角車輛設定（速度延續上一輪）
     player_width = 40
@@ -145,10 +164,17 @@ def run_car_game(score, obstacle_speed, player_speed):
         if not game_over:
             # 2. 玩家操控移動
             keys = pygame.key.get_pressed()
+            moving_now = pygame.time.get_ticks()
             if keys[pygame.K_LEFT] and player_x > 40: # 限制左邊界（留出路肩）
                 player_x -= player_speed
+                if move_left_sound is not None and moving_now - last_move_sound_time >= 90:
+                    move_left_sound.play()
+                    last_move_sound_time = moving_now
             if keys[pygame.K_RIGHT] and player_x < SCREEN_WIDTH - 40 - player_width: # 限制右邊界
                 player_x += player_speed
+                if move_right_sound is not None and moving_now - last_move_sound_time >= 90:
+                    move_right_sound.play()
+                    last_move_sound_time = moving_now
 
             # 3. 更新障礙物與道路位置（向下移動）
             obstacle_y += obstacle_speed
