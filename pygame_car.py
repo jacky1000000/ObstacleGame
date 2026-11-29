@@ -69,6 +69,8 @@ def run_car_game(score, obstacle_speed, player_speed):
     pygame.display.set_caption("公路躲避障礙物遊戲")
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("arial", 30)
+    replay_button_rect = pygame.Rect(0, 0, 180, 42)
+    replay_button_rect.center = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 55)
     boom_sound = None
     win_sound = None
     if not pygame.mixer.get_init():
@@ -106,13 +108,21 @@ def run_car_game(score, obstacle_speed, player_speed):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-            if event.type == pygame.KEYDOWN and game_over:
-                # 遊戲結束後按任意鍵重啟（保留分數與速度）
+            if (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == 1
+                and game_over
+                and replay_button_rect.collidepoint(event.pos)
+            ):
                 game_over = False
+                score = 0
+                obstacle_speed = 5
+                player_speed = 5
                 player_x = (SCREEN_WIDTH - player_width) // 2
                 player_y = SCREEN_HEIGHT - player_height - 20
                 obstacle_y = -obstacle_height
                 obstacle_x = random.randint(50, SCREEN_WIDTH - 50 - obstacle_width)
+                line_y = 0
 
         if not game_over:
             # 2. 玩家操控移動
@@ -144,14 +154,13 @@ def run_car_game(score, obstacle_speed, player_speed):
                     win_sound.play()
                     pygame.time.delay(300)
                 game_over = True
-                running = False
 
             # 4. 碰撞檢測
             # 建立 Pygame Rect 物件來判斷重疊
             player_rect = pygame.Rect(player_x, player_y, player_width, player_height)
             obstacle_rect = pygame.Rect(obstacle_x, obstacle_y, obstacle_width, obstacle_height)
 
-            if player_rect.colliderect(obstacle_rect):
+            if not game_over and player_rect.colliderect(obstacle_rect):
                 if boom_sound is not None:
                     boom_sound.play()
                     pygame.time.delay(180)
@@ -188,9 +197,13 @@ def run_car_game(score, obstacle_speed, player_speed):
 
         # 繪製遊戲結束字樣
         if game_over:
-            over_text = font.render("GAME OVER - Press Any Key", True, WHITE)
+            over_text = font.render("YOU WIN!", True, WHITE)
             text_rect = over_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
             screen.blit(over_text, text_rect)
+            pygame.draw.rect(screen, (30, 120, 210), replay_button_rect, border_radius=8)
+            pygame.draw.rect(screen, (20, 60, 120), replay_button_rect, 2, border_radius=8)
+            replay_text = font.render("Replay", True, WHITE)
+            screen.blit(replay_text, replay_text.get_rect(center=replay_button_rect.center))
 
         # 刷新螢幕
         pygame.display.flip()
