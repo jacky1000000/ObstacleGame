@@ -314,6 +314,7 @@ def main():
 
             attempt_active = False
             attempt_start_time = 0.0
+            last_attempt_tick_second = -1
             deadline = 0.0
             received_note_on = None
 
@@ -404,6 +405,14 @@ def main():
 
                 # Non-blocking MIDI polling integrated into the frame loop.
                 if attempt_active and not game_over and current_note_index < number_of_notes:
+                    elapsed_attempt_second = max(
+                        0,
+                        min(total_timeout_seconds - 1, int(time.monotonic() - attempt_start_time)),
+                    )
+                    if elapsed_attempt_second != last_attempt_tick_second:
+                        if elapsed_attempt_second not in note_start_seconds:
+                            very_weak_sound.play()
+                        last_attempt_tick_second = elapsed_attempt_second
                     current_target = required_notes[current_note_index]
                     target_min_v = current_target['min_v']
                     target_max_v = current_target['max_v']
