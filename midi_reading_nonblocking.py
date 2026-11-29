@@ -219,6 +219,8 @@ def main():
             axis_font = pygame.font.SysFont(None, 20)
             my_hit_font = pygame.font.SysFont(None, 40)
             end_font = pygame.font.SysFont(None, 18)
+            replay_button_rect = pygame.Rect(0, 220, 180, 42)
+            replay_button_rect.centerx = WINDOW_WIDTH // 2
             # attempt_result_surface = None
             main_clock = pygame.time.Clock()
 
@@ -236,7 +238,7 @@ def main():
             selected_note_index = None
             maximum_fail_rate_allowed = 0.9
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
-            total_timeout_seconds = 30
+            total_timeout_seconds = 15
             note_timeouts = generate_note_timeouts(number_of_notes, total_timeout_seconds, min_note_seconds=1)
             note_start_seconds = set(get_note_start_seconds(note_timeouts, total_timeout_seconds))
             timeline_box_width = 20
@@ -300,6 +302,7 @@ def main():
             lose = False
             game_over = False
             window_closed = False
+            replay_requested = False
 
             attempt_active = False
             attempt_start_time = 0.0
@@ -325,10 +328,14 @@ def main():
                         if not (game_over and not lose):
                             window_closed = True
                     elif event.type == MOUSEBUTTONDOWN and event.button == 1 and game_over:
-                        selected_note_index = next(
-                            (i for i, rect in enumerate(card_rects) if rect.collidepoint(event.pos)),
-                            None,
-                        )
+                        if lose and replay_button_rect.collidepoint(event.pos):
+                            replay_requested = True
+                            running = False
+                        else:
+                            selected_note_index = next(
+                                (i for i, rect in enumerate(card_rects) if rect.collidepoint(event.pos)),
+                                None,
+                            )
                     elif event.type == pygame.KEYDOWN:
                         if game_over:
                             running = False
@@ -670,12 +677,19 @@ def main():
                     end_text = 'You lose. The game ended. Please view the details of each note by clicking the note boxes above.' if lose else 'You win! Press any key or close window to continue car game. Please view the details of each note by clicking the note boxes above.'
                     end_surface = end_font.render(end_text, True, (0, 0, 0) if lose else (0, 120, 0))
                     window_surface.blit(end_surface, (10, 185))
+                    if lose:
+                        pygame.draw.rect(window_surface, (30, 120, 210), replay_button_rect, border_radius=8)
+                        pygame.draw.rect(window_surface, (20, 60, 120), replay_button_rect, 2, border_radius=8)
+                        replay_text = my_font.render('Replay Car Game', True, WHITE)
+                        window_surface.blit(replay_text, replay_text.get_rect(center=replay_button_rect.center))
 
                 pygame.display.update()
                 main_clock.tick(FPS)
 
             pygame.quit()
-            # 獲勝時關閉視窗或按鍵結束皆可回到車遊戲；中途關閉視窗或落敗則回傳 False 結束遊戲
+            # Win returns True; replay returns "replay"; loss or closing the window returns False.
+            if replay_requested:
+                return "replay"
             return game_over and not lose and not window_closed
 
             # # 4. Continually poll and block for incoming messages

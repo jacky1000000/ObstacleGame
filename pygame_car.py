@@ -6,7 +6,7 @@ import math
 
 
 def launch_midi_game():
-    """執行 MIDI 遊戲；回傳 True 表示獲勝（可回到車遊戲），False 表示落敗。"""
+    """Return True for MIDI win, 'replay' for a requested restart, or False to exit."""
     import midi_reading_nonblocking
 
     return midi_reading_nonblocking.main()
@@ -207,8 +207,13 @@ player_speed = 5
 while True:
     crashed, score, obstacle_speed, player_speed = run_car_game(score, obstacle_speed, player_speed)
     if crashed:
-        if not launch_midi_game():
-            break  # MIDI 遊戲落敗，結束程式
+        midi_result = launch_midi_game()
+        if midi_result == "replay":
+            score = 0
+            obstacle_speed = 5
+            player_speed = 5
+        elif not midi_result:
+            break  # MIDI 遊戲落敗或關閉視窗，結束程式
     else:
         break
 
