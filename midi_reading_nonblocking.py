@@ -290,11 +290,19 @@ def main():
                 vol = max(0.15, min(1.0, note_info['target'] / 127.0))
                 sound = create_note_sound(freq, duration_ms=280, volume=vol, sample_rate=sample_rate, channels=channels)
                 note_sounds.append(sound)
+            very_weak_sound = create_note_sound(
+                220.0,
+                duration_ms=70,
+                volume=0.06,
+                sample_rate=sample_rate,
+                channels=channels,
+            )
 
             is_previewing = True
             preview_index = -1
             next_preview_time = time.monotonic()
             preview_start_time = next_preview_time
+            last_preview_tick_second = -1
 
             current_note_index = 0
             score = 0
@@ -359,6 +367,14 @@ def main():
                 # Sound effect demonstration for the 10 notes before hitting note 1
                 if is_previewing:
                     now = time.monotonic()
+                    elapsed_preview_second = max(
+                        0,
+                        min(total_timeout_seconds - 1, int(now - preview_start_time)),
+                    )
+                    if elapsed_preview_second != last_preview_tick_second:
+                        if elapsed_preview_second not in note_start_seconds:
+                            very_weak_sound.play()
+                        last_preview_tick_second = elapsed_preview_second
                     preview_index, next_preview_time, preview_complete = advance_preview(
                         now,
                         next_preview_time,
@@ -493,7 +509,6 @@ def main():
                     preview_surface = axis_font.render('Listening to 10 notes... (Press Space to skip)', True, (70, 70, 70))
                     preview_rect = preview_surface.get_rect(midtop=(WINDOW_WIDTH // 2, 8))
                     window_surface.blit(preview_surface, preview_rect)
-                    elapsed_preview_second = max(0, min(total_timeout_seconds - 1, int(now - preview_start_time)))
                     draw_timeout_timeline(
                         window_surface,
                         total_timeout_seconds,
