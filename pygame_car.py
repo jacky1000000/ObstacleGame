@@ -61,6 +61,22 @@ def create_win_sound(duration_ms=320, volume=0.55, sample_rate=44100, channels=2
     return pygame.mixer.Sound(buffer=buf)
 
 
+def create_avoid_sound(duration_ms=120, volume=0.35, sample_rate=44100, channels=2):
+    """Synthesize a short rising chime for avoiding an obstacle."""
+    num_samples = int(sample_rate * (duration_ms / 1000.0))
+    buf = array.array('h')
+    for i in range(num_samples):
+        t = i / sample_rate
+        progress = i / max(1, num_samples - 1)
+        frequency = 660.0 + (220.0 * progress)
+        env = math.exp(-6.0 * progress)
+        sample = int(volume * env * 24000.0 * math.sin(2.0 * math.pi * frequency * t))
+        sample = max(-32767, min(32767, sample))
+        for _ in range(channels):
+            buf.append(sample)
+    return pygame.mixer.Sound(buffer=buf)
+
+
 def run_car_game(score, obstacle_speed, player_speed):
     """執行車遊戲；回傳 (是否撞車, 分數, 障礙物速度, 玩家速度)，供下一輪延續。"""
     # 初始化 Pygame（MIDI 遊戲結束時會 pygame.quit()，每次需重新初始化）
@@ -73,6 +89,7 @@ def run_car_game(score, obstacle_speed, player_speed):
     replay_button_rect.center = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 55)
     boom_sound = None
     win_sound = None
+    avoid_sound = None
     if not pygame.mixer.get_init():
         try:
             pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
@@ -82,6 +99,7 @@ def run_car_game(score, obstacle_speed, player_speed):
     if mixer_info:
         boom_sound = create_boom_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
         win_sound = create_win_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
+        avoid_sound = create_avoid_sound(sample_rate=mixer_info[0], channels=mixer_info[2])
 
     # 主角車輛設定（速度延續上一輪）
     player_width = 40
@@ -140,6 +158,8 @@ def run_car_game(score, obstacle_speed, player_speed):
 
             # 當障礙物移出螢幕底部，重置到頂部並加分
             if obstacle_y > SCREEN_HEIGHT:
+                if avoid_sound is not None:
+                    avoid_sound.play()
                 obstacle_y = -obstacle_height
                 obstacle_x = random.randint(50, SCREEN_WIDTH - 50 - obstacle_width)
                 score += 1
