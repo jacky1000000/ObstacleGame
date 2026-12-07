@@ -236,7 +236,7 @@ def main():
                 for i in range(number_of_notes)
             ]
             selected_note_index = None
-            maximum_fail_rate_allowed = 0.9
+            maximum_fail_rate_allowed = 0.3
             max_failures_for_hearts = int(number_of_notes * maximum_fail_rate_allowed)
             total_timeout_seconds = 15
             note_timeouts = generate_note_timeouts(number_of_notes, total_timeout_seconds, min_note_seconds=1)
